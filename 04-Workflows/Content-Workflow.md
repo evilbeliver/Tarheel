@@ -1,8 +1,10 @@
 # Content workflow
 
-Draft v0.1 · Phase 05 · Foundation v1.0
+v0.1 · Phase 05 · Foundation v1.0 · Approved by David Cristinzio on 2026-12-06
 
 Phase 05 connects [Research](../02-Agents/Research-Agent.md), [Writing](../02-Agents/Writing-Agent.md), and [Critique](../02-Agents/Critique-Agent.md) through a local, replayable work record. The runner validates submitted artifacts, returns the next handoff, and ends at human-approved copy. Each role uses its own contract and the four Foundation files.
+
+The owner approved the Phase 05 workflow, local runner, and offline validation. The reviewed implementation is checked in at `72d80d3`.
 
 ## Run a work record
 
