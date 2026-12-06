@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tarheel 7-Day Post Workflow Input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "work_id", "mode", "timezone", "start_date", "end_date", "objective", "source_scope", "platforms", "reservations"],
+  "properties": {
+    "schema_version": {"const": "0.1"},
+    "work_id": {"type": "string", "minLength": 1},
+    "mode": {"const": "offline_mock"},
+    "timezone": {"const": "America/New_York"},
+    "start_date": {"$ref": "#/$defs/date"},
+    "end_date": {"$ref": "#/$defs/date"},
+    "objective": {"type": "string", "minLength": 1},
+    "source_scope": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "platforms": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {"enum": ["facebook", "instagram"]}
+    },
+    "reservations": {
+      "type": "array",
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["date", "campaign", "approval_ref"],
+        "properties": {
+          "date": {"$ref": "#/$defs/date"},
+          "campaign": {"type": "string", "minLength": 1},
+          "approval_ref": {"$ref": "#/$defs/evidence"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "date": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    }
+  }
+}

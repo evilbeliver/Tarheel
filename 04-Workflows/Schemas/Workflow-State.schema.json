@@ -19,7 +19,10 @@
       "properties": {
         "content": {"$ref": "#/$defs/artifact"},
         "media": {"$ref": "#/$defs/artifact_map"},
-        "publishing": {"$ref": "#/$defs/artifact_map"}
+        "publishing": {"$ref": "#/$defs/artifact_map"},
+        "weekly_input": {"$ref": "#/$defs/artifact"},
+        "weekly_plan": {"$ref": "#/$defs/artifact"},
+        "holiday_exclusions": {"$ref": "#/$defs/artifact"}
       }
     },
     "subjects": {

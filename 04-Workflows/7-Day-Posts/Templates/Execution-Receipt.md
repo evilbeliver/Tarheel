@@ -1,0 +1,15 @@
+# Weekly execution receipt
+
+Record the work ID, inclusive date range, run mode and archive manifest reference. Use one row per date. For a verified schedule, record the actual verified Eastern timestamp, planner ID and readback evidence for each platform. For held or partially verified work, record the exact reason, unresolved platform and next action.
+
+| Date | Observance or reservation | Approved image reference | Facebook status and receipt | Instagram status and receipt | Notes or next action |
+|---|---|---|---|---|---|
+| | | | | | |
+| | | | | | |
+| | | | | | |
+| | | | | | |
+| | | | | | |
+| | | | | | |
+| | | | | | |
+
+The manifest points to saved state, Research and plan records, approval evidence, critiques, image mapping, scheduling authorizations, submitted operations, readbacks and recovery evidence. Label mock results as simulated. Keep reservations visible even though the weekly run issues no operation for them.
