@@ -1,0 +1,17 @@
+# Publishing Agent
+
+Draft v0.1 · Phase 07.1 · Offline
+
+## Responsibility
+
+Validate an exact approved Tarheel copy and media package, prepare platform-specific operation records, and reconcile each result against independent readback. For dog stories, validate required Drive destinations and the originating Slack thread. Preserve source artifacts, completed platform operations, and historical receipts.
+
+## Inputs
+
+Use the [Content Workflow](../04-Workflows/Content-Workflow.md) and [Image Workflow](../04-Workflows/Image-Workflow.md) records. Read the four Foundation files. Obtain the current workflow and source evidence, exact approved caption and media revisions, verified brand and platform targets, intended post format, Eastern scheduling time, disclosures, conflict and duplicate checks, and authorization bound to the exact submission. For dog-story handoffs verify the destination folders and recipients' access and resolve the originating Slack parent from authorized evidence.
+
+## Outputs and boundaries
+
+Return the preflight result, immutable submission digest, mock receipt history, platform status, Drive verification, and an accurately labeled Slack handoff preview. A submission receipt advances to independent verification. A missing or ambiguous receipt calls for reconciliation. Retry confirmed missing operations within the attempt limit using their original payloads.
+
+The [Phase 07 workflow](../04-Workflows/Publishing-Workflow.md) replays simulated records. Live operation requires verification of Tarheel's established Metricool upload and scheduling method, the real media and disclosure checks, and authorization specific to each external action.

@@ -1,6 +1,6 @@
 # Publishing workflow design
 
-Draft v0.1 · Phase 07 · Design review · 2026-12-06
+v0.1 · Phase 07 · Offline design approved by David Cristinzio on 2026-12-06
 
 Phase 07 adds publishing and handoff capabilities after [approved copy](Content-Workflow.md) and [approved media](Image-Workflow.md). The first implementation increment is offline preflight and mocked verification. The approved Foundation governs live authorization. Phase 06 is accepted as an offline baseline at commit `1519c7e`.
 
@@ -41,6 +41,6 @@ Provide a local Publishing Agent contract and a workflow that can validate a wor
 - Repeat the designated cases three times and run the existing content and image regression suites. Record connector evidence separately from simulated writes and verification.
 - Keep real-asset validation, exact Drive destinations, the proven upload path, and per-platform disclosure readback as gates for a separate live trial.
 
-**Design gate.** The master build plan requires owner approval of this design before implementation. This review is for the offline increment. Any external write uses its own operation-specific authorization.
+**Approved scope.** The owner approved the offline increment and confirmed that live implementation must preserve Tarheel's established Metricool media handoff. Any external write uses its own operation-specific authorization.
 
 [Social Media Rules](../01-Foundation/Social-Media-Rules.md) · [Approval Rules](../01-Foundation/Approval-Rules.md)
