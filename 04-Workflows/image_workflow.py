@@ -1,0 +1,297 @@
+"""Inspect a Phase 06 media handoff and validate a local candidate and its review."""
+
+import argparse
+from datetime import datetime
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import struct
+import sys
+
+from content_workflow import content_digest, replay, require, timestamp
+
+
+MEDIA_STEPS = {"asset", "media", "media_preparation"}
+IMAGE_STEPS = MEDIA_STEPS | {"image", "image_preparation", "image_selection", "photo_use"}
+VIDEO_STEPS = MEDIA_STEPS | {"video", "video_preparation", "video_selection", "video_use"}
+CHECKS = {"association", "provenance", "composition", "branding", "head_visibility",
+          "privacy", "visual_integrity", "disclosure"}
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+LOGO_PATH = Path("05-Knowledge/Brand/TWR_2.png")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+JPEG_DIMENSION_MARKERS = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+                          0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+
+
+def held(request, reason):
+    return {**request, "stage": "held", "reason": reason}
+
+
+def holds_for(brief, request, known_ids, steps):
+    relevant = []
+    for finding in brief["findings"]:
+        if finding["held_step"] not in steps:
+            continue
+        scope = finding["scope"]
+        if isinstance(scope, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", scope):
+            if request["scope"].get("date") != scope:
+                continue
+        relevant.append(scope)
+    blocked = any(not isinstance(scope, str) or scope not in known_ids for scope in relevant)
+    return blocked, relevant
+
+
+def eligible_sources(refs, dog_ids, source_ids, holds):
+    eligible = []
+    for ref in refs:
+        pictured = set(ref.get("dog_ids", []))
+        if (ref.get("asset_id") and ref["asset_id"] not in holds and pictured and pictured <= dog_ids
+                and all(ref.get(key) is True for key in ("authentic", "accessible", "authorized_use"))
+                and DIGEST.fullmatch(ref.get("sha256") or "")
+                and ref.get("source_ids") and set(ref["source_ids"]) <= source_ids):
+            eligible.append({
+                "asset_id": ref["asset_id"], "sha256": ref["sha256"], "dog_ids": sorted(pictured),
+                "source_ids": sorted(ref["source_ids"]),
+            })
+    return eligible
+
+
+def build_request(workflow, subject_id, media=None):
+    status = workflow.status()["subjects"][subject_id]
+    request = {"work_id": workflow.work_id, "subject": subject_id, "workflow": workflow.workflow,
+               "scope": status["scope"], "platforms": sorted(status["items"])}
+    if any(item["stage"] != "approved" for item in status["items"].values()):
+        return held(request, "All intended platform captions need current copy approval.")
+    approvals = {platform: item["approved_copy"] for platform, item in status["items"].items()}
+    request["copy_digests"] = {platform: record["digest"] for platform, record in approvals.items()}
+    request["latest_copy_approval_at"] = max((record["approval"]["at"] for record in approvals.values()),
+                                             key=datetime.fromisoformat)
+    brief = workflow.current_research(subject_id)
+    if workflow.workflow == "weekly":
+        if media == "video":
+            return held(request, "Weekly artwork uses the approved individual image brief.")
+        blocked, _ = holds_for(brief, request, set(), IMAGE_STEPS)
+        if blocked:
+            return held(request, "Research holds image preparation for this scope.")
+        briefs = {(draft["weekly_copy_package"]["image_concept"], draft["weekly_copy_package"]["image_prompt"])
+                  for draft in (record["draft"] for record in approvals.values())}
+        if len(briefs) != 1:
+            return held(request, "Approved platform copy contains conflicting image briefs for this date.")
+        concept, prompt = next(iter(briefs))
+        request.update(image_concept=concept, image_prompt=prompt, layout="single", origin="generated")
+        request["brand_logo"] = {"path": LOGO_PATH.as_posix(), "sha256": file_digest(PROJECT_ROOT / LOGO_PATH)}
+        request["request_digest"] = content_digest(request)
+        return {**request, "stage": "prepare_image"}
+
+    dog_ids = set(request["scope"]["dog_ids"])
+    source_ids = {source["id"] for source in brief["sources"]}
+    photo_refs = brief["dog"].get("photo_references", [])
+    video_refs = brief["dog"].get("video_references", [])
+    ids = [ref["asset_id"] for ref in photo_refs + video_refs if "asset_id" in ref]
+    require(len(ids) == len(set(ids)), "Research media asset IDs must be unique")
+    image_blocked, photo_holds = holds_for(brief, request, set(ids), IMAGE_STEPS)
+    video_blocked, video_holds = holds_for(brief, request, set(ids), VIDEO_STEPS)
+    eligible = eligible_sources(photo_refs, dog_ids, source_ids, photo_holds) if not image_blocked else []
+    by_id = {photo["asset_id"]: photo for photo in eligible}
+    for photo in photo_refs:
+        asset = by_id.get(photo.get("asset_id"))
+        if asset:
+            asset["allowed_edits"] = sorted(set(photo.get("allowed_edits", [])) & {"crop", "resize"})
+    covers_story = [photo for photo in eligible if set(photo["dog_ids"]) == dog_ids]
+    union = {dog for photo in eligible for dog in photo["dog_ids"]}
+    distinct = {}
+    for photo in eligible:
+        digest = photo["sha256"]
+        pictured = set(photo["dog_ids"])
+        require(digest not in distinct or distinct[digest] == pictured,
+                "duplicate photo bytes have conflicting dog identities")
+        distinct[digest] = pictured
+    collage_preferred = len(distinct) > 1 and dog_ids <= union
+    videos = [
+        video for video in eligible_sources(video_refs, dog_ids, source_ids, video_holds)
+        if set(video["dog_ids"]) == dog_ids
+    ] if not video_blocked else []
+    if media == "video" or (media is None and not covers_story and not collage_preferred and videos):
+        if not videos:
+            return held(request, "No accessible, authorized supplied video covers the verified dog IDs.")
+        request.update(origin="authentic_video", layout="video")
+        request["request_digest"] = content_digest(request)
+        return {**request, "eligible_videos": videos, "stage": "prepare_video"}
+    if not covers_story and not collage_preferred:
+        return held(request, "No accessible, authorized photo selection covers the verified dog IDs.")
+    request["origin"] = "authentic_photo"
+    request["brand_logo"] = {"path": LOGO_PATH.as_posix(), "sha256": file_digest(PROJECT_ROOT / LOGO_PATH)}
+    request["request_digest"] = content_digest(request)
+    return {**request, "layout": "collage_preferred" if collage_preferred else "single",
+            "eligible_photos": eligible if collage_preferred else covers_story,
+            "eligible_videos": videos, "stage": "prepare_image"}
+
+
+def file_digest(path):
+    digest = sha256()
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def image_dimensions(path):
+    with path.open("rb") as file:
+        header = file.read(24)
+        if len(header) == 24 and header[:16] == b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+            return struct.unpack(">II", header[16:24])
+        require(header.startswith(b"\xff\xd8"), "candidate must be a PNG or JPEG")
+        file.seek(2)
+        while file.read(1) == b"\xff":
+            marker = file.read(1)
+            while marker == b"\xff":
+                marker = file.read(1)
+            require(marker and marker not in {b"\xda", b"\xd9"}, "JPEG has no supported dimension marker")
+            size = file.read(2)
+            require(len(size) == 2, "JPEG segment is truncated")
+            length = int.from_bytes(size, "big")
+            require(length >= 2, "JPEG segment length is invalid")
+            if marker[0] in JPEG_DIMENSION_MARKERS:
+                dimensions = file.read(5)
+                require(length >= 7 and len(dimensions) == 5, "JPEG dimension segment is truncated")
+                height, width = struct.unpack(">HH", dimensions[1:])
+                return width, height
+            file.seek(length - 2, 1)
+    require(False, "JPEG has no supported dimension marker")
+
+
+def check_candidate(request, candidate, asset_path, originals):
+    require(request["stage"] in {"prepare_image", "prepare_video"}, request.get("reason", "Media handoff is held."))
+    require(candidate["request_digest"] == request["request_digest"], "candidate belongs to another media request")
+    require(type(candidate["revision"]) is int and candidate["revision"] > 0 and candidate["asset_id"]
+            and candidate["preparer"], "candidate needs an asset ID, revision and preparer")
+    require(candidate["origin"] == request["origin"], "candidate provenance conflicts with the image workflow")
+    require(candidate["sha256"] == file_digest(asset_path), "candidate bytes differ from the recorded digest")
+    require(candidate["disclosure"] == {"origin": request["origin"], "platform_preflight": "pending"},
+            "record the truthful media origin and leave platform disclosure verification pending")
+    if request["origin"] == "authentic_video":
+        source = next((video for video in request["eligible_videos"]
+                       if video["asset_id"] == candidate["video_source_id"]), None)
+        require(source and candidate["sha256"] == source["sha256"] and candidate["layout"] == "video"
+                and not any(candidate.get(key) for key in ("operations", "photo_uses", "branding")),
+                "video candidate must be an unchanged authorized supplied clip")
+        return
+
+    width, height = image_dimensions(asset_path)
+    require(width > 0 and height > 0 and (width, height) == (candidate["width"], candidate["height"]),
+            "candidate dimensions differ from the local file")
+    branding = candidate.get("branding")
+    require(isinstance(branding, dict) and branding.get("logo_sha256") == request["brand_logo"]["sha256"],
+            "candidate must record the approved TWR logo asset digest")
+    method = branding.get("method")
+    require(method == "overlay" or (method == "original_mark" and request["origin"] == "authentic_photo"),
+            "apply the supplied logo as an overlay or select an authorized photo with the original mark")
+    photo_uses = candidate["photo_uses"]
+    layout = candidate["layout"]
+    require(layout == "single" or (layout == "collage" and request["layout"] == "collage_preferred"),
+            "candidate layout is outside the authorized scope")
+    if request["origin"] == "generated":
+        require(width == height and not photo_uses, "weekly candidate must be square with generated provenance")
+        return
+
+    eligible = {photo["asset_id"]: photo for photo in request["eligible_photos"]}
+    ids = [use["original_id"] for use in photo_uses]
+    minimum = 1 if layout == "single" else 2
+    require(len(ids) >= minimum and (layout == "collage" or len(ids) == 1)
+            and len(ids) == len(set(ids)), "layout requires the correct number of distinct originals")
+    require(set(ids) <= eligible.keys(), "candidate uses an ineligible original photo")
+    require(len(ids) == len({eligible[asset_id]["sha256"] for asset_id in ids}),
+            "collage must use distinct photo content")
+    require({dog for asset_id in ids for dog in eligible[asset_id]["dog_ids"]} == set(request["scope"]["dog_ids"]),
+            "selected originals do not cover the requested dogs")
+    for use in photo_uses:
+        original_id = use["original_id"]
+        photo = eligible[original_id]
+        path = originals.get(original_id)
+        require(path is not None and use["sha256"] == photo["sha256"] == file_digest(path),
+                "original photo is missing or its bytes differ")
+        operations = use["operations"]
+        require(isinstance(operations, list) and set(operations) <= set(photo["allowed_edits"]),
+                "unsupported or unauthorized operation on the original photo")
+        if method == "overlay":
+            require(candidate["asset_id"] not in ids and asset_path.resolve() != path.resolve()
+                    and candidate["sha256"] != photo["sha256"],
+                    "a branded derivative must have separate bytes and preserve the original")
+        else:
+            require(layout == "single" and not operations and candidate["sha256"] == photo["sha256"],
+                    "an original mark is only valid on an unchanged single source photo")
+
+
+def evaluate(workflow, request, record, asset, originals):
+    candidate = record["candidate"]
+    check_candidate(request, candidate, asset, originals)
+    digest = content_digest(candidate)
+    medium = "video" if request["origin"] == "authentic_video" else "image"
+    result = {"request": request, "candidate": candidate, "candidate_digest": digest, "stage": f"{medium}_review"}
+    review = record.get("review")
+    approval = record.get("approval")
+    require(review or not approval, f"{medium} approval requires an independent passing review")
+    if not review:
+        return result
+    require(review["actor"] in workflow.roles["critique"] and review["actor"] != candidate["preparer"],
+            f"{medium} review requires an authorized reviewer separate from the preparer")
+    require(review["candidate_digest"] == digest, f"{medium} review must bind to the exact candidate record")
+    timestamp(review["at"])
+    require(datetime.fromisoformat(review["at"]) >= datetime.fromisoformat(request["latest_copy_approval_at"]),
+            f"{medium} review predates required copy approval")
+    require(review["findings"].keys() == CHECKS, f"{medium} review must address all rubric checks")
+    for check, finding in review["findings"].items():
+        if medium == "video" and check == "branding":
+            require(finding["status"] == "NOT_APPLICABLE" and finding["evidence"],
+                    "branding check must document that the supplied video was kept unchanged")
+            continue
+        require(finding["status"] in {"PASS", "FAIL", "UNVERIFIED"} and finding["evidence"],
+                f"{medium} review must provide a status and evidence for each check")
+        if finding["status"] != "PASS":
+            require(finding.get("remediation"), f"failed or unverified {medium} check needs remediation")
+    passed = all(row["status"] in {"PASS", "NOT_APPLICABLE"} for row in review["findings"].values())
+    require(passed or not approval, f"failed or unverified {medium} review blocks {medium} approval")
+    result.update(review=review, stage=f"{medium}_approval" if passed else f"{medium}_held")
+    if not approval:
+        return result
+    require(approval["actor"] in workflow.roles["human"] and approval["actor"] != candidate["preparer"]
+            and approval["decision"] == "approved" and approval["evidence_id"],
+            f"{medium} approval requires an explicit authorized human decision separate from the preparer")
+    require(approval["candidate_digest"] == digest and approval["request_digest"] == request["request_digest"],
+            f"{medium} approval must bind to the exact candidate and copy scope")
+    timestamp(approval["at"])
+    require(datetime.fromisoformat(approval["at"]) >= datetime.fromisoformat(review["at"]),
+            f"{medium} approval predates its review")
+    return {**result, "approval": approval, "stage": f"{medium}_approved"}
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("content_record", type=Path)
+    parser.add_argument("subject")
+    parser.add_argument("--media", choices=("image", "video"), help="select stills or a supplied clip")
+    parser.add_argument("--media-record", "--image-record", dest="media_record", type=Path)
+    parser.add_argument("--asset", type=Path)
+    parser.add_argument("--original", nargs=2, action="append", default=[], metavar=("ID", "PATH"))
+    args = parser.parse_args()
+    try:
+        workflow = replay(read_json(args.content_record))
+        result = build_request(workflow, args.subject, args.media)
+        if args.media_record:
+            require(args.asset is not None, "candidate validation requires the actual local asset")
+            originals = {asset_id: Path(path) for asset_id, path in args.original}
+            result = evaluate(workflow, result, read_json(args.media_record), args.asset, originals)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    except (AttributeError, OSError, KeyError, IndexError, TypeError, ValueError) as exc:
+        print(f"Media record rejected: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

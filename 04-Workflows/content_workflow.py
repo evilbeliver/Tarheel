@@ -516,6 +516,10 @@ class ContentWorkflow:
     def handoff(self, subject_id, platform):
         return deepcopy(self._handoff(subject_id, platform))
 
+    def current_research(self, subject_id):
+        briefs = self.subjects[subject_id]["briefs"]
+        return deepcopy(briefs[-1]["brief"]) if briefs else None
+
     def _handoff(self, subject_id, platform):
         subject = self.subjects[subject_id]
         item = subject["items"][platform]
