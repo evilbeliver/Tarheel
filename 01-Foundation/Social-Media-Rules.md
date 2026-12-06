@@ -1,0 +1,54 @@
+# Social media operating rules
+
+Version: 0.1 | Review baseline
+
+## Platform standards
+Create complete, platform-specific Facebook and Instagram captions. Use 3–5 relevant hashtags per platform (weekly guidelines v2), including #TarheelWeimaranerRescue and a relevant rescue/topic tag. Avoid unrelated trends and #fyp, #viral, #explorepage. Embed hashtags in final copy, not a separate bank. Instagram maximum 2,200 characters including spaces, line breaks, emojis and hashtags; provide final count. Use one primary CTA, verified URLs and approved facts. Applying these hashtag/count conventions to all dog posts is a proposed shared default; retain any approved dog-specific exceptions.
+
+## Weekly seven-day workflow (preserve existing process)
+1. Propose seven daily observances for the requested date range, with date, holiday, objective and angle; verify observances and dates. Obtain topic approval. Honor explicit exceptions (e.g., a separately planned campaign/day).
+2. Produce full FB/IG captions for each approved day with metadata, hashtags, final IG count, image concept and full image prompt. Obtain written copy approval before generating images.
+3. Produce exactly one independent square image per approved day; obtain image approval. Match image to observance and post, not generic imagery.
+4. Schedule approved posts at 9:30 AM Eastern in Metricool using correct brand and date. Verify each platform and each day; report exceptions, not blanket success. Do not overwrite unrelated campaign content.
+
+## Dog-story intake and research
+Use the supplied Slack channel/thread or explicit @David Cristinzio request for monitored intake. Capture stable channel ID, source permalink/thread, channel prefix, dog identity, dates, status, source facts and authentic photo references. Review thread updates and relevant history. Cross-check adoption/alumni/happy-tail channels where appropriate (`#adoptions-updates`, `#website-alum`, `#website-happy-tails`); monitor `#rainbow-bridge-updates` for verified authorized remembrances only. Channel prefixes are indicative, not conclusive evidence. Deduplicate against actual FB and IG schedules/publications independently. Keep revisions in the same thread and record. A 3→5 transition was specified as a one-time queue trigger in the rebuild plan; test and confirm implementation before enabling. Queueing never authorizes publishing.
+
+## Scheduling policy — recovered baseline
+All times Eastern (America/New_York; observe daylight saving). Slots express priority, not entitlement or automatic authorization. Check existing schedule and campaign conflicts before assignment.
+
+| Prefix / type | Meaning / rule | Preferred slot |
+|---|---|---|
+| 2a | Unsigned release; block posting | None |
+| 2 | Release/transport; foster-related priority | First priority 3:30 PM |
+| 3 | Adoption-ready; verified dog-specific full-bio/adoption link mandatory | Second priority 3:30 PM; then 6:30 PM |
+| 4 | Medical/hospice | Default 6:30 PM |
+| 5 | Adopted | Open 6:30 PM; week rollover if needed |
+| 6 | Courtesy only | Evening; four-week repost rule noted in rebuild |
+| 7 | Meaning not recovered; rule pending confirmation | Proposed Saturday 6:30 PM, not enabled |
+| Alumni | Prefix public dog name with “Alum”; no adoption CTA | Evening |
+| Rainbow Bridge | Verified and authorized remembrance | Default 6:30 PM |
+| Overflow | Only when appropriate and approved | 12:30 PM |
+
+Foster updates have primary 3:30 priority, overflow at 6:30; remaining evening slots accommodate medical/hospice/courtesy/alumni. No automatic repost or rollover without checking status, permission and existing posts. Four-week courtesy repost details (anchor, eligibility and approval) need confirmation before automation. Never use a blocked prefix or guess from a channel name.
+
+## Publishing and handoff
+Use the existing proven Metricool method, not a new upload strategy without validation. Dog posts require AI label/flag off where controllable and truthful (authentic photos); never evade platform-required disclosure. Weekly generated images follow applicable platform disclosure requirements. Confirm brand, FB/IG, date/time, approved copy and correct asset before submission. Check both platform results separately, including AI setting when applicable; retain IDs and receipts. Scheduled is not published. If the setting cannot be verified, report it as unverified.
+
+For dog stories, use Google Drive for approved assets and records, then update the originating Slack thread with Drive links and verified scheduling information. Rainbow Bridge copy and graphic also go to the Website Rainbow Bridge folder. Adopted copy and graphic also go to Website Happy Tails folder. Alumni copy and graphic aslo go to Website-Alum folder. Do not invent Drive paths or links. Post handoff only after relevant facts are verified; partial completion must be labeled accurately.
+
+### Slack handoff template (reconstructed from established format)
+```text
+[Dog] — [Post type] | SCHEDULED & VERIFIED
+Scheduled: [full date, time Eastern]
+Facebook: [verified status / settings / ID if available]
+Instagram: [verified status / settings / ID if available]
+Story: [short factual summary]
+Images: [authenticity and approved asset check]
+Google Drive: [actual accessible link(s)]
+Record: [tracking link if available]
+```
+Use partial status instead of the success heading when verification is incomplete. No fabricated identifiers. Respect the established same-thread revision practice.
+
+## Open confirmation items
+Exact Drive folder hierarchy and filenames; complete original Slack handoff formatting; meaning and activation of prefix 7; precise courtesy repost timing; precise transition-trigger mechanics; approved reviewer roster; live Metricool upload/verification contract and brand IDs. These were not fully recoverable from the historical summaries. Preserve existing working configuration and do not invent missing details. Confirm during the relevant workflow phase before live execution.
