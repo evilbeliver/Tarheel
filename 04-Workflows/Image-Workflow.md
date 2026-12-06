@@ -1,6 +1,8 @@
 # Image workflow
 
-Draft v0.3 · Phase 06 · Foundation image rules v1.2
+v0.3 · Phase 06 · Foundation image rules v1.2 · Accepted by David Cristinzio on 2026-12-06
+
+The owner accepted the offline Phase 06 baseline at Git commit `1519c7e`. Before live scheduling or publishing, complete a branded weekly sample review under the current rules and validate the authentic dog photo and supplied-clip paths with authorized originals. Approval for a particular image or clip still binds to the exact media and copy scope.
 
 The Image Workflow reads a [Content Workflow](Content-Workflow.md) record and ends at separately approved media assets. It preserves the approved captions and copy receipts. The [Image Agent](../02-Agents/Image-Agent.md) and [Image Preparation skill](../03-Skills/Image-Preparation/SKILL.md) handle generation, selection, and approved edits. The local runner checks the handoff, asset file, and review record.
 

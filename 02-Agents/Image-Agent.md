@@ -1,6 +1,8 @@
 # Image Agent
 
-Draft v0.3 · Phase 06 · Foundation image rules v1.2
+v0.3 · Phase 06 · Foundation image rules v1.2 · Accepted by David Cristinzio on 2026-12-06
+
+The accepted offline baseline is Git commit `1519c7e`. [Image workflow acceptance and rollout gates](../04-Workflows/Image-Workflow.md)
 
 ## Responsibility
 
