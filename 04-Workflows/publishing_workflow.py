@@ -10,7 +10,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 from content_workflow import (
-    WorkflowError, clean_links, content_digest, draft_checks, replay, require, valid_receipt,
+    WorkflowError, content_digest, draft_checks, replay, require, valid_receipt,
 )
 from image_workflow import build_request, evaluate
 
@@ -22,6 +22,13 @@ WEBSITE_DESTINATIONS = {
     "adopted": "website_happy_tails",
     "alumni": "website_alum",
     "rainbow_bridge": "website_rainbow_bridge",
+}
+DOG_SLOTS = {
+    "2": {time(15, 30), time(18, 30)},
+    "3": {time(15, 30), time(18, 30)},
+    "4": {time(18, 30)},
+    "5": {time(18, 30)},
+    "rainbow bridge": {time(18, 30)},
 }
 
 
@@ -97,6 +104,22 @@ def selection(request, platform, media, target):
     return chosen
 
 
+def slot_basis(brief, wanted, scheduled, workflow):
+    if workflow == "weekly":
+        return None
+    prefix = brief["dog"]["channel_prefix"].casefold()
+    moment = scheduled.time()
+    regular = moment in DOG_SLOTS.get(prefix, set())
+    if prefix in {"6", "alumni"}:
+        regular = moment.hour >= 18
+    if regular:
+        return None
+    exception = wanted.get("slot_exception", {})
+    require(exception.get("evidence_id") and exception.get("at") == scheduled.isoformat(),
+            "dog schedule needs a scoped Foundation slot exception")
+    return exception["evidence_id"]
+
+
 def approval_time(receipt, actors, digest, earliest, label):
     require(receipt.get("actor") in actors and receipt.get("decision") == "approved"
             and receipt.get("operation_digest") == digest, f"{label} needs explicit authorization for the exact operation")
@@ -135,6 +158,7 @@ def submission(workflow, subject, platform, wanted, config, media, as_of, brief,
     if workflow.workflow == "weekly":
         require(scheduled.date().isoformat() == scope["date"] and scheduled.time() == time(9, 30),
                 "weekly posts require 9:30 AM Eastern on the approved date")
+    slot_exception = slot_basis(brief, wanted, scheduled, workflow.workflow)
     chosen = selection(wanted, platform, media, target)
     disclosure = wanted["disclosure"]
     require(disclosure in target["disclosures"]
@@ -144,7 +168,7 @@ def submission(workflow, subject, platform, wanted, config, media, as_of, brief,
         "work_id": workflow.work_id, "subject": subject, "scope": scope, "platform": platform,
         "brand_id": config["brand_id"], "account_id": target["account_id"], "format": wanted["format"],
         "scheduled_at": scheduled.isoformat(), "caption": draft["caption"], "copy_digest": copy["digest"],
-        "media": chosen, "disclosure": disclosure,
+        "media": chosen, "disclosure": disclosure, "slot_exception": slot_exception,
     }
     earliest = max([aware(brief["as_of"]), aware(copy["approval"]["at"])] +
                    [aware(entry["approved_at"]) for entry in chosen])
@@ -159,11 +183,17 @@ def plan_operation(payload):
 def preflight(workflow, subject, record, base):
     require(record["mode"] == "offline_mock", "this runner accepts offline mock records only")
     as_of = aware(record["as_of"])
-    scope = workflow.status()["subjects"][subject]["scope"]
+    status = workflow.status()["subjects"][subject]
+    scope = status["scope"]
     brief = workflow.current_research(subject)
     require(brief is not None, "current Research is required")
     config = record["trusted_targets"]
     require(config["brand_id"], "verified brand is required")
+    require(isinstance(config["schedule_actors"], list) and config["schedule_actors"]
+            and set(config["schedule_actors"]) <= set(workflow.roles["human"]),
+            "schedule authority must be a scoped subset of the authorized human roster")
+    require(record["submissions"].keys() <= status["items"].keys(),
+            "submission includes a platform outside the approved work scope")
     media = {}
     asset_errors = {}
     for name, asset in record["media"].items():
@@ -181,12 +211,15 @@ def preflight(workflow, subject, record, base):
             checked = scoped_receipt(record["preflight"].get(platform, {}), digest, earliest)
             require(checked <= as_of, "preflight evidence is later than this record")
             at = approval_time(record["schedule_authorizations"].get(platform, {}), config["schedule_actors"],
-                               digest, checked, "schedule")
+                               digest, earliest, "schedule")
             require(at <= as_of and at < aware(payload["scheduled_at"]), "schedule authorization time is invalid")
             operation["stage"] = "ready"
         except (KeyError, TypeError, ValueError) as exc:
             operation["reason"] = str(exc)
         operations[platform] = operation
+    for platform in status["items"].keys() - operations.keys():
+        operations[platform] = {"stage": "blocked", "reason": "no scheduling request on this platform",
+                                "attempts": 0, "receipts": []}
     return operations, media, asset_errors
 
 
@@ -238,7 +271,15 @@ def apply_platform(operation, event):
     else:
         require(stage in {"submitted_unverified", "scheduled_verified"},
                 "readback requires a submitted operation and cannot replace a verified publication")
-        observed = compare_readback(operation, event)
+        try:
+            observed = compare_readback(operation, event)
+        except WorkflowError as exc:
+            operation["verification_issue"] = str(exc)
+            if kind == "schedule_readback":
+                operation["stage"] = "submitted_unverified"
+            operation["receipts"].append(deepcopy(event))
+            return
+        operation.pop("verification_issue", None)
         operation["planner_id"] = observed["planner_id"]
         if kind == "schedule_readback":
             operation["stage"] = "scheduled_verified"
@@ -251,6 +292,14 @@ def apply_platform(operation, event):
 def thread_equal(left, right):
     return (left == right and isinstance(left, dict) and bool(left.get("channel_id"))
             and bool(left.get("parent_ts")))
+
+
+def platform_snapshot(operations):
+    return {name: {"status": op["stage"], "operation_id": op.get("operation_id"),
+                   "planner_id": op.get("planner_id"), "post_id": op.get("post_id"),
+                   "scheduled_at": op.get("payload", {}).get("scheduled_at"),
+                   "verification_issue": op.get("verification_issue")}
+            for name, op in operations.items()}
 
 
 def handoff_plan(workflow, subject, record, operations, media):
@@ -267,7 +316,12 @@ def handoff_plan(workflow, subject, record, operations, media):
         return {"drive": "blocked", "slack": "blocked", "reason": "required Drive destinations are unverified"}
     if not thread_equal(proposed.get("thread"), trusted.get("thread")):
         return {"drive": "blocked", "slack": "blocked", "reason": "originating Slack parent is unverified"}
-    files = proposed.get("files", {})
+    actors = trusted.get("actors")
+    if not isinstance(actors, list) or not actors or not set(actors) <= set(workflow.roles["human"]):
+        return {"drive": "blocked", "slack": "blocked", "reason": "handoff reviewer roster is unverified"}
+    if not any(op["stage"] in VERIFIED for op in operations.values()):
+        return {"drive": "waiting", "slack": "waiting"}
+    manifest = proposed.get("files", {})
     expected = {}
     for platform, operation in operations.items():
         if operation["stage"] in VERIFIED:
@@ -275,30 +329,42 @@ def handoff_plan(workflow, subject, record, operations, media):
             for key, item in media.items():
                 if item in operation["payload"]["media"]:
                     expected[f"media:{key}"] = item["sha256"]
-    expected["record"] = content_digest({key: {
-        "stage": value["stage"], "operation_id": value.get("operation_id"), "planner_id": value.get("planner_id"),
-        "post_id": value.get("post_id"),
-    } for key, value in operations.items()})
-    if not files.keys() == expected.keys() or any(files[key].get("sha256") != digest
-                                                  or not files[key].get("name") for key, digest in expected.items()):
+    if not expected.keys() <= manifest.keys() or any(manifest[key].get("sha256") != digest
+                                                    or not manifest[key].get("name") for key, digest in expected.items()):
         return {"drive": "blocked", "slack": "blocked", "reason": "Drive file manifest differs from verified work"}
+    files = {key: manifest[key] for key in expected}
+    platforms = platform_snapshot(operations)
+    record_digest = content_digest(platforms)
+    if not proposed.get("record_name"):
+        return {"drive": "blocked", "slack": "blocked", "reason": "Drive record name has not been verified"}
+    files["record"] = {"name": f"{proposed['record_name']}-{record_digest[:12]}.json", "sha256": record_digest}
     names = [file["name"] for file in files.values()]
     if len(names) != len(set(names)):
         return {"drive": "blocked", "slack": "blocked", "reason": "Drive record has duplicate file names"}
-    plan = {"folders": folders, "files": files, "thread": proposed["thread"],
+    image_keys = {f"media:{name}" for name, entry in media.items() if entry["kind"] == "image"}
+    placements = {role: sorted(files if role == "dog_records" else
+                               (key for key in files if key.startswith("caption:") or key in image_keys))
+                  for role in folders}
+    plan = {"folders": folders, "files": files, "placements": placements,
+            "thread": proposed["thread"], "platforms": platforms,
             "work_id": workflow.work_id, "subject": subject}
-    return {"drive": "ready" if any(op["stage"] in VERIFIED for op in operations.values()) else "waiting",
-            "slack": "waiting", "operation_id": content_digest(plan), "plan": deepcopy(plan)}
+    return {"drive": "ready", "slack": "waiting", "operation_id": content_digest(plan), "plan": deepcopy(plan)}
 
 
-def drive_readback(handoff, event):
+def authorize_handoff_readback(event, actors, digest, earliest, label):
+    authorized = approval_time(event.get("authorization", {}), actors, digest, earliest, label)
+    require(aware(event["verified_at"]) >= authorized, f"{label} readback predates its authorization")
+
+
+def drive_readback(handoff, event, actors, earliest):
     require(handoff["drive"] == "ready" and event.get("operation_id") == handoff["operation_id"],
             "Drive readback has no eligible matching handoff")
     require(event.get("evidence_id"), "Drive readback requires evidence")
+    authorize_handoff_readback(event, actors, handoff["operation_id"], earliest, "Drive handoff")
     plan = handoff["plan"]
     observed = event["files"]
-    expected = {(folder, file["name"]): file["sha256"]
-                for folder in plan["folders"].values() for file in plan["files"].values()}
+    expected = {(folder, plan["files"][key]["name"]): plan["files"][key]["sha256"]
+                for role, folder in plan["folders"].items() for key in plan["placements"][role]}
     actual = {(item["folder_id"], item["name"]): item["sha256"] for item in observed}
     require(len(actual) == len(observed) and actual == expected and all(
         item.get("file_id") and item.get("link") and item.get("recipient_access_verified") is True for item in observed
@@ -306,17 +372,16 @@ def drive_readback(handoff, event):
     handoff.update(drive="verified", slack="ready", drive_receipt=deepcopy(event))
 
 
-def slack_preview(operations, handoff):
+def slack_preview(handoff):
     receipt = handoff["drive_receipt"]
-    all_verified = all(op["stage"] in VERIFIED for op in operations.values())
+    platforms = handoff["plan"]["platforms"]
+    all_verified = all(op["status"] in VERIFIED and not op.get("verification_issue") for op in platforms.values())
     status = "PARTIAL"
     if all_verified:
-        status = "PUBLISHED & VERIFIED" if all(op["stage"] == "published_verified"
-                                               for op in operations.values()) else "SCHEDULED & VERIFIED"
+        status = "PUBLISHED & VERIFIED" if all(op["status"] == "published_verified"
+                                               for op in platforms.values()) else "SCHEDULED & VERIFIED"
     return {"status": status, "thread": handoff["plan"]["thread"],
-            "platforms": {name: {"status": op["stage"], "planner_id": op.get("planner_id"), "post_id": op.get("post_id"),
-                                 "scheduled_at": op.get("payload", {}).get("scheduled_at")}
-                          for name, op in operations.items()},
+            "platforms": platforms,
             "drive_links": [item["link"] for item in receipt["files"]]}
 
 
@@ -324,6 +389,7 @@ def replay_mock(workflow, subject, record, base):
     operations, media, asset_errors = preflight(workflow, subject, record, base)
     seen = {}
     handoff = None
+    previous_handoffs = []
     for event in record["events"]:
         key, digest = event["id"], content_digest(event)
         require(key, "receipt event ID is required")
@@ -333,27 +399,36 @@ def replay_mock(workflow, subject, record, base):
         seen[key] = digest
         kind = event["kind"]
         if kind in {"mock_submit", "schedule_readback", "published_readback", "reconcile"}:
-            require(handoff is None, "platform updates require a fresh handoff after Drive verification")
             apply_platform(operations[event["platform"]], event)
         elif kind == "drive_readback":
-            require(handoff is None, "Drive handoff is already verified")
-            handoff = handoff_plan(workflow, subject, record, operations, media)
-            drive_readback(handoff, event)
+            next_handoff = handoff_plan(workflow, subject, record, operations, media)
+            require(handoff is None or next_handoff.get("operation_id") != handoff["operation_id"],
+                    "Drive handoff is already verified")
+            drive_readback(next_handoff, event, record["trusted_handoff"]["actors"], aware(record["as_of"]))
+            if handoff:
+                previous_handoffs.append(handoff)
+            handoff = next_handoff
         elif kind == "slack_readback":
             require(handoff and handoff["slack"] == "ready" and event.get("evidence_id") and event.get("reply_id"),
                     "Slack readback needs verified Drive evidence and a reply ID")
-            preview = slack_preview(operations, handoff)
+            require(handoff["plan"]["platforms"] == platform_snapshot(operations),
+                    "published results changed since this Drive handoff")
+            preview = slack_preview(handoff)
             require(thread_equal(event.get("thread"), preview["thread"])
                     and event.get("message_digest") == content_digest(preview),
                     "Slack reply differs from the verified preview or originating parent")
+            authorize_handoff_readback(event, record["trusted_handoff"]["actors"], event["message_digest"],
+                                       aware(handoff["drive_receipt"]["verified_at"]), "Slack handoff")
             handoff.update(slack="verified", slack_receipt=deepcopy(event))
         else:
             require(False, "unknown offline receipt event")
     if handoff is None:
         handoff = handoff_plan(workflow, subject, record, operations, media)
     if handoff["drive"] == "verified":
-        handoff["slack_preview"] = slack_preview(operations, handoff)
-    return {"mode": "offline_mock", "platforms": operations, "asset_errors": asset_errors, "handoff": handoff}
+        handoff["slack_preview"] = slack_preview(handoff)
+        handoff["refresh_required"] = handoff["plan"]["platforms"] != platform_snapshot(operations)
+    return {"mode": "offline_mock", "platforms": operations, "asset_errors": asset_errors,
+            "handoff": handoff, "previous_handoffs": previous_handoffs}
 
 
 def main():

@@ -1,0 +1,42 @@
+# Publishing workflow
+
+Draft v0.1 · Phase 07.1 · Offline
+
+The [Publishing Agent](../02-Agents/Publishing-Agent.md) prepares immutable platform operations from [approved content](Content-Workflow.md) and [approved media](Image-Workflow.md). The local runner reads supplied work records and replays mock receipts. The [approved design](Publishing-Workflow-Design.md) records the read-only capability checks and live gates.
+
+```sh
+python3 -B 04-Workflows/publishing_workflow.py path/to/content-record.json post path/to/publishing-record.json
+```
+
+`post` is the Content Workflow subject ID. Media paths are relative to the publishing record. The output contains a state and receipt history for each requested platform, any asset errors, and the status of required Drive and Slack handoffs.
+
+## Publishing record
+
+| Field | Contents |
+|---|---|
+| `mode`, `as_of` | `offline_mock` and the preflight timestamp with explicit offset. |
+| `trusted_targets` | Verified brand ID, allowed scheduling actors, and platform records with account ID, format-to-media combinations, and supported disclosure states. Mock target evidence applies only to the replay. |
+| `media` | Named media assets with a local image or video approval `record`, actual `file`, and authorized `originals` mapping where required. |
+| `submissions` | One record per platform with brand and account IDs, exact `copy_digest`, format, requested `scheduled_at` in Eastern with offset, ordered approved asset IDs, and truthful `disclosure`. Include a scoped slot exception with its evidence reference when applicable. |
+| `preflight` | For each platform, operation digest, evidence ID, `checked_at`, and affirmative checks for scheduled duplicates, published duplicates, slot availability, privacy, and destination. |
+| `schedule_authorizations` | For each platform, trusted actor, `decision: "approved"`, time, evidence ID, and authorized operation digest. |
+| `trusted_handoff`, `handoff` | For dog stories, verified folder IDs by required role and exact Slack `channel_id` and `parent_ts`. Include the authorized handoff actors with the trusted record. Supply verified file names and digests for `caption:<platform>` and `media:<asset>`, and a name for the versioned operational record. |
+| `events[]` | Ordered, uniquely identified mock receipts. Use the appropriate platform or handoff operation digest to bind each receipt. |
+
+A ready operation supplies the exact copy, asset hashes, target account, disclosure, and scheduling timestamp. An approval for a changed payload requires a new digest. The command can display a derived operation digest before mock preflight and scheduling approval are present. Its state stays blocked until both are provided.
+
+## Mock receipt handling
+
+- `mock_submit` records `accepted`, `failed`, or `timeout`. An accepted receipt names the planner ID. All outcomes require independent readback or reconciliation.
+- `schedule_readback` and `published_readback` compare one reported match with the intended platform, account, caption, media, format, and disclosure. Schedule verification checks the intended time and planner ID. Publication verification also requires an actual post ID and publication time. Save mismatches as unresolved evidence for that platform.
+- `reconcile` records `missing`, `failed`, or `ambiguous`. Retry only when both the schedule and publication records were checked, there is no match, and the slot is clear. The attempt limit is three per operation. An exact event replay is idempotent.
+- `drive_readback` binds the reported folder and file manifest, content digests, actual links, recipient access, and scoped approval to its operation. Keep the operational record in the dog-record destination. Website destinations receive the verified copy and approved still imagery. The record digest is calculated from the canonical JSON platform snapshot.
+- `slack_readback` binds the originating channel and parent, reply ID, verified preview digest, and separate approval. Show partial status when only part of the work is verified. When the platform state advances, retain earlier verified handoffs and recheck the updated preview before using it.
+
+## Verify the offline increment
+
+```sh
+python3 -B 06-Quality/Test-Cases/Publishing-Workflow/verify.py
+```
+
+The test fixtures build from the approved content and image workflow shapes with simulated brand, media, approval, and receipt records. Before live work, verify Tarheel's established Metricool media upload steps, actual format and disclosure controls, real-asset approval, and the exact Drive destinations. Live scheduling and handoff authorization remain bound to their respective payloads.
