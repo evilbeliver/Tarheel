@@ -52,3 +52,8 @@ venv/
 
 # Node (if tooling is added later)
 node_modules/
+
+# Local test inputs, runners, and results
+/06-Quality/Test-Cases/
+/06-Quality/Research-Agent-Fixtures.md
+/06-Quality/Research-Agent-Dry-Run.md
