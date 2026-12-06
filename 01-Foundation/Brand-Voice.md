@@ -1,6 +1,6 @@
 # Brand voice and editorial standards
 
-Version: 0.1 | Review baseline
+Version: 1.0 | First official version
 
 Write as a real rescue volunteer who knows and cares about dogs. Be warm, natural, specific, compassionate and engaging. Tell a story rather than list facts or produce generic promotional copy. Make readers feel connected to the dog or the mission. Use accessible, short paragraphs and natural language; avoid corporate jargon, formulaic AI phrasing, excessive punctuation and decorative emoji patterns. Sparse relevant emojis are acceptable when they add meaning; special emotional moments may warrant one. Avoid unsupported superlatives, clickbait and guilt-based appeals.
 

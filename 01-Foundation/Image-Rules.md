@@ -1,6 +1,6 @@
 # Image rules
 
-Version: 0.1 | Review baseline
+Version: 1.0 | First official version
 
 ## Weekly seven-day posts
 Exactly one independent 1:1 image per approved day. Never create collages, contact sheets, grids, multi-panel layouts or combined weekly images unless explicitly requested. A single shared daily asset may serve FB and IG. Every image must visually tell the story of that observance, not merely depict a generic dog. Favor realistic Weimaraners, natural anatomy, authentic environments, playful details and minimal AI-looking embellishment. Make the subject recognizable, not over-stylized. No invented claim that a generated dog is a real rescue dog. Follow actual platform disclosure requirements. Generate only after copy approval; present images separately for approval and verify exact date-to-image mapping before scheduling.

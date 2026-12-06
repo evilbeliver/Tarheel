@@ -1,6 +1,6 @@
 # Approval, verification and recovery rules
 
-Version: 0.1 | Review baseline
+Version: 1.0 | First official version
 
 ## Human gates
 Weekly: topic approval → copy approval → image approval → authorized scheduling. Dog: source validation → copy approval → image approval → authorized scheduling. An authorized reviewer other than the preparer must approve; do not infer reviewer authority from a Slack message alone. An explicit owner instruction to schedule approved content is authorization within that scope. A bare approval applies to the artifact currently presented, not future revisions or unrelated posts. No automatic live execution from a queue trigger. Material changes to facts, captions, image, target, schedule or other approved parameters require renewed approval of affected scope. Unchanged artifacts retain their approval. Keep revisions in the same thread/work record. Do not reinterpret feedback as approval.

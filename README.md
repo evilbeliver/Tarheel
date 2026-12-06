@@ -1,6 +1,6 @@
 # Tarheel Social Media AI — Foundation
 
-Version: 0.1 | Baseline: 2026-12-06 | Status: proposed for owner review
+Version: 1.0 | Baseline: 2026-12-06 | Status: First official version
 
 ## Purpose
 Build a repeatable, trustworthy social media process for Tarheel Weimaraner Rescue (TWR), supporting rescue awareness, adoption, fostering, fundraising and community engagement. Website: https://www.tarheelweimrescue.org/.
