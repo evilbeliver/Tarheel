@@ -4,8 +4,8 @@ Draft v0.1 · Phase 04
 
 **S1 · Specific story and objective — EDITORIAL**
 
-A weekly caption connects the actual observance to recognizable dog life and a rescue objective. A dog story uses an available verified detail to show personality, history or progress. The reader should be able to identify the moment or change and see how it leads to the primary action. A concise update or remembrance can pass with a single grounded detail.
+A weekly caption begins with a concrete moment a dog person can picture. The moment connects to the actual observance and serves the post's objective. Any humor comes from an observable action, expression, or a person's reaction. If the scene invites a response, share, or visit to Tarheel, the primary action should be specific, easy, and relevant to that scene.
 
-If a caption could fit almost any dog or observance despite useful evidence in the brief, identify the missed detail and explain how it would strengthen the story. Flag claims that distort the source under the applicable factual check.
+A real dog story uses a verified detail about that individual to show personality, history, or progress, with tone suited to the situation. A concise update or remembrance can pass with a single grounded detail. When a lead or invitation feels generic, cite the line and suggest a concrete revision. Flag claims that distort the source under the applicable factual check.
 
 [Foundation storytelling](../../01-Foundation/Brand-Voice.md#storytelling)
