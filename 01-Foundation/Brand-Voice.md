@@ -5,6 +5,8 @@ Version: 1.0 | First official version
 Write as a real rescue volunteer who knows and cares about dogs. Be warm, natural, specific, compassionate and engaging. Tell a story rather than list facts or produce generic promotional copy. Make readers feel connected to the dog or the mission. Use accessible, short paragraphs and natural language; avoid corporate jargon, formulaic AI phrasing, excessive punctuation and decorative emoji patterns. Sparse relevant emojis are acceptable when they add meaning; special emotional moments may warrant one. Avoid unsupported superlatives, clickbait and guilt-based appeals.
 
 ## Storytelling
+Choose a structure that fits the purpose and verified material. Give newcomers enough context to understand the moment, and give returning readers a clear sense of what changed. A small, well-supported update can stay brief. [Tarheel storytelling patterns](../05-Knowledge/Storytelling-Patterns.md)
+
 - Weekly posts: connect the actual observance to recognizable dog life and rescue objectives. Be playful, funny and relatable where appropriate; not merely a generic dog caption with a holiday label.
 - Weimaraner personality: goofy, aloof yet serious, demanding, intelligent, funny, loyal and loving. Use these as creative context, never as claims about an individual without evidence.
 - Dog posts: preserve the dog's individual voice and history, show progress and personality through specific verified details. Make adoptable dogs appealing without hiding known limitations or inventing traits. Use updates to advance the story, not repeat old copy.
