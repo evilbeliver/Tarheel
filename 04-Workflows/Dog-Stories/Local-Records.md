@@ -1,5 +1,7 @@
 # Local dog-story records
 
+This record format supports the accepted Phase 10 v0.1 offline baseline. [Acceptance record](Acceptance.md)
+
 The coordinator replays supplied evidence in `offline_mock` mode and keeps digest-bound checkpoints. Use one authorized local work directory per intake event. The intake event ID and originating parent stay fixed. Reopening the same manifest returns the saved checkpoint. New evidence goes in new files and advances the last reported revision. The command performs local file operations. Slack collection, writing, critique, rendering media and readbacks are supplied as records.
 
 ```sh

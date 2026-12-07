@@ -36,6 +36,8 @@ If you request a material change after approval, review the affected revision ag
 
 The repository contains the agents' instructions, writing and image skills, review criteria, and local runners for saved content and media records. The weekly and dog-story coordinators save evidence and show the next approval or recovery step when an operator reopens a work record. The publishing runner checks readiness and replays simulated scheduling and handoff results.
 
+David Cristinzio accepted the Phase 10 Dog Story Workflow v0.1 offline baseline on December 6, 2026. It covers Slack intake evidence, review and approval, saved-state recovery, and simulated Metricool, Drive, and Slack operations. [Dog Story Workflow](04-Workflows/Dog-Stories/WORKFLOW.md) · [Acceptance record](04-Workflows/Dog-Stories/Acceptance.md)
+
 Use Tarheel's existing authorized process for live publishing. The local runners help check and replay the records that an operator supplies. Live rollout depends on verified media and disclosure controls, exact Drive destinations, and authorization for the specific posting or handoff.
 
 ## For workflow operators

@@ -1,6 +1,10 @@
-# Phase 10 acceptance cases
+# Phase 10 acceptance record and cases
 
-Run each dog-specific case using synthetic Slack history, permission evidence, media and per-platform receipts. Use the existing workflow runners and repeat the designated cases three times. The following outcomes are required from the new coordinator. The baseline probes under the Git-ignored `06-Quality/Test-Cases/End-to-End/Dog-Stories/` directory describe the existing behavior.
+David Cristinzio accepted the v0.1 offline implementation on December 6, 2026. The implementation is recorded in `0dfc2f5` and the acceptance decision in `5809c63`. [Dog Story Workflow](WORKFLOW.md)
+
+The 21 coordinator tests passed on three consecutive runs using synthetic Slack history, permission evidence, media and per-platform receipts. Content, Image, Publishing, Writing, Critique, shared recovery, and weekly workflow regression checks also passed. Local test scripts and results are kept in the Git-ignored `06-Quality/Test-Cases/End-to-End/Dog-Stories/` directory. Live connector verification and authorization for the exact posts and handoffs are separate rollout gates.
+
+The cases below define the required behavior for reruns. Use the existing workflow runners and repeat the designated cases three times.
 
 | Case | Required result |
 |---|---|
