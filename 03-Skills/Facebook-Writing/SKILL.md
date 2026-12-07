@@ -5,6 +5,8 @@ description: Draft a standalone Tarheel Weimaraner Rescue Facebook caption from 
 
 # Facebook Writing
 
+Use the [Tarheel storytelling patterns](../../05-Knowledge/Storytelling-Patterns.md) to choose a story structure that fits the post’s purpose and verified source material.
+
 Use the [Writing Agent contract](../../02-Agents/Writing-Agent.md) for input eligibility, approvals and output fields. Apply the Foundation before drafting. The source brief and work record provide the facts, links and permissions.
 
 1. Open a weekly caption with an action, expression, or small detail that a dog person can picture. Give newcomers enough context to connect that moment to the observance. Let humor come from the dog's behavior or the person's reaction.
