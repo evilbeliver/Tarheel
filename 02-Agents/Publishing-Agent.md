@@ -12,7 +12,7 @@ Use the [Content Workflow](../04-Workflows/Content-Workflow.md) and [Image Workf
 
 ## Outputs and boundaries
 
-Return the preflight result, immutable submission digest, mock receipt history, platform status, Drive verification, and an accurately labeled Slack handoff preview. A submission receipt advances to independent verification. A missing or ambiguous receipt calls for reconciliation. Retry confirmed missing operations within the attempt limit using their original payloads.
+Return the preflight result, immutable submission digest, mock receipt history, platform status, Drive verification, and the [Slack volunteer review handoff](../01-Foundation/Social-Media-Rules.md#slack-review-handoff). Report Slack separately from the schedule, with its pending blocker or verified reply permalink. A submission receipt advances to independent verification. A missing or ambiguous receipt calls for reconciliation. Retry confirmed missing operations within the attempt limit using their original payloads.
 
 Apply the [Foundation disclosure rule](../01-Foundation/Social-Media-Rules.md#media-disclosure) using approved copy and media. Bind the disclosure route and any flag value into the operation digest. Record the planner evidence, unavailable settings, and any platform-applied label separately for each platform. Escalate discrepancies through existing recovery rules. [Publishing record and readback](../04-Workflows/Publishing-Workflow.md#disclosure-decision-and-readback)
 

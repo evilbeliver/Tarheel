@@ -221,7 +221,8 @@ class DogStoryRun:
         story = self.intake["story"]
         if story in rules.WEBSITE_ROLES:
             roles.add(rules.WEBSITE_ROLES[story])
-        requirements = {"thread": self.intake["thread"], "folders": {role: self.policy["drive_folders"].get(role) for role in sorted(roles)},
+        requirements = {"thread": self.intake["thread"], "slack_host": self.policy["slack_host"],
+                        "folders": {role: self.policy["drive_folders"].get(role) for role in sorted(roles)},
                         "story": {"type": story, "dogs": [dog["name"] for dog in self.brief["dog"]["identities"]
                                                           if dog["id"] in self.intake["dog_ids"]],
                                   "summary": self.brief["public_facts"][0]["text"] if self.brief["public_facts"] else ""}}
@@ -322,6 +323,19 @@ class DogStoryRun:
             review[target] = {"status": attempt["status"] if live_attempt else stage, "evidence_ref": reference}
             if stage == "blocked":
                 review[target]["reason"] = handoff["reason"]
+            if target == "slack":
+                if stage == "verified" and not handoff.get("refresh_required"):
+                    if permalink := handoff["slack_receipt"].get("reply_permalink"):
+                        review[target]["reply_permalink"] = permalink
+                elif not live_attempt:
+                    review[target]["status"] = "pending"
+                    review[target]["reason"] = (
+                        "Verify the updated Drive handoff before refreshing the Slack reply." if handoff.get("refresh_required")
+                        else handoff.get("slack_reason") or handoff.get("reason") or (
+                            "The reply is ready and needs Slack handoff authorization." if stage == "ready"
+                            else "Verify the reviewer-accessible Drive files before preparing the Slack reply."))
+                else:
+                    review[target]["reason"] = subject[target].get("reason", "Resume the authorized Slack reply after reconciliation.")
             if live_attempt:
                 next_step = {"reconcile_required": f"reconcile_{target}", "retry_ready": f"retry_{target}",
                              "retry_exhausted": "review_retry_limit"}[attempt["status"]]

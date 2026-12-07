@@ -1,6 +1,6 @@
 # Social media operating rules
 
-Version: 1.1 | Media disclosure update, December 7, 2026 Eastern
+Version: 1.2 | Media disclosure and volunteer review handoff, December 7, 2026 Eastern
 
 ## Platform standards
 Create complete, platform-specific Facebook and Instagram captions. Use 3–5 relevant hashtags per platform (weekly guidelines v2), including #TarheelWeimaranerRescue and a relevant rescue/topic tag. Avoid unrelated trends and #fyp, #viral, #explorepage. Embed hashtags in final copy, not a separate bank. Instagram maximum 2,200 characters including spaces, line breaks, emojis and hashtags; provide final count. Use one primary CTA, verified URLs and approved facts. Applying these hashtag/count conventions to all dog posts is a proposed shared default; retain any approved dog-specific exceptions.
@@ -46,18 +46,19 @@ Bind the disclosure decision to the exact approved caption and media in the publ
 ## Publishing and handoff
 Preserve Tarheel's established Metricool upload method. Confirm brand, platform, date, time, approved copy, media, and disclosure before submission. Verify both platforms independently and retain IDs and receipts. Record scheduled and published results separately.
 
-For dog stories, use Google Drive for approved assets and records, then update the originating Slack thread with Drive links and verified scheduling information. Rainbow Bridge copy and graphic also go to the Website Rainbow Bridge folder. Adopted copy and graphic also go to Website Happy Tails folder. Alumni copy and graphic aslo go to Website-Alum folder. Do not invent Drive paths or links. Post handoff only after relevant facts are verified; partial completion must be labeled accurately.
+For dog stories, use Google Drive for approved captions, assets and records, then reply in the originating Slack thread. Verify that the intended Tarheel reviewers can open the Drive links. Include each requested platform's full approved caption, scheduled Eastern time and verified planner link. Use Drive links for the reviewer files and include the approved image, collage or clip link. Rainbow Bridge copy and graphic also go to the Website Rainbow Bridge folder. Adopted copy and graphic also go to Website Happy Tails folder. Alumni copy and graphic also go to Website-Alum. Label authorized partial updates accurately. A verified schedule and a verified Slack handoff are separate results. Keep Slack pending until readback confirms the exact reply in the original thread and records its permalink. Report the specific blocker in the completion summary.
 
-### Slack handoff template (reconstructed from established format)
+### Slack review handoff
 ```text
-[Dog] — [Post type] | SCHEDULED & VERIFIED
-Scheduled: [full date, time Eastern]
-Facebook: [verified status / settings / ID if available]
-Instagram: [verified status / settings / ID if available]
-Story: [short factual summary]
-Images: [authenticity and approved asset check]
-Google Drive: [actual accessible link(s)]
-Record: [tracking link if available]
+[Dog] — [Post type]
+SCHEDULED & VERIFIED
+Google Drive review files: [approved caption files, media and record links]
+Facebook — scheduled [full date and time Eastern]
+Planner: [verified Facebook planner link]
+[Full approved Facebook caption]
+Instagram — scheduled [full date and time Eastern]
+Planner: [verified Instagram planner link]
+[Full approved Instagram caption]
 ```
 Use partial status instead of the success heading when verification is incomplete. No fabricated identifiers. Respect the established same-thread revision practice.
 

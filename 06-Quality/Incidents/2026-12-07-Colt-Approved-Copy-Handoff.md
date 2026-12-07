@@ -23,3 +23,13 @@ David supplied the exact approved captions. The approved collage, `Colt_Foster_U
 - [Instagram planner post 458059430](https://app.metricool.com/planner/calendar?blogId=7570597&openWithPostUuid=-8895021985194163672)
 
 Use the existing [dog-story record format](../../04-Workflows/Dog-Stories/Local-Records.md) for exact artifact references and [failure recovery guidance](../../04-Workflows/Shared/Failure-Recovery.md) for resuming interrupted work. This review records proposals for implementation and testing.
+
+## Missing Slack handoff
+
+David reported that Colt’s channel had no post update for volunteers to review after scheduling. Both Metricool posts were verified, but no Slack handoff was sent in this run. The publishing result and the reviewer handoff were tracked separately in the workflow design, yet the live completion report did not flag the outstanding handoff. The intended handoff is a reply under the [originating request](https://tarheelweimar-btt3712.slack.com/archives/C0BQ9UTL3V1/p1796592338777209) in `#2-colt-0826`.
+
+**Project update.** Track the Slack handoff as a pending step until the originating thread contains the review update and a reply permalink has been recorded. Include the scheduled Eastern time, full approved Facebook and Instagram captions, the approved collage or a verified reviewer-accessible asset link, and both planner links. Follow the existing Drive handoff requirements. Surface a pending handoff in the completion report with its specific blocker.
+
+**Regression check.** Schedule and verify both platforms, then interrupt before the Slack reply. Reopen the work record and verify it reports both platforms as scheduled and Slack as pending. Resume only the authorized Slack handoff. Read the thread back and verify one review reply with both captions, the collage reference, the correct Eastern time and both planner links. A second resume must preserve the existing reply and must not reschedule either post.
+
+**Recovery.** After David authorized the Slack update, the review reply was posted in the originating thread and broadcast to the channel. Thread readback confirmed the update, including both captions, the approved collage link, scheduled time, and both planner links. The collage link uses the verified Metricool media reference. No matching Google Drive copy was found during recovery. [Verified Slack reply](https://tarheelweimar-btt3712.slack.com/archives/C0BQ9UTL3V1/p1796663981520119)

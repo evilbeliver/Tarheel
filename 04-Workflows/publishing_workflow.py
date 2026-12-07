@@ -6,7 +6,9 @@ from datetime import datetime, time
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sys
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from content_workflow import (
@@ -19,6 +21,7 @@ from workflow_state import WorkRecord
 EASTERN = ZoneInfo("America/New_York")
 MAX_ATTEMPTS = 3
 VERIFIED = {"scheduled_verified", "published_verified"}
+VOLUNTEER_REVIEW = "volunteer_review_v1"
 WEBSITE_DESTINATIONS = {
     "adopted": "website_happy_tails",
     "alumni": "website_alum",
@@ -268,6 +271,16 @@ def compare_readback(operation, event):
     return observed
 
 
+def https_link(value, hosts):
+    if not isinstance(value, str) or not value or any(char.isspace() for char in value):
+        return False
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
+    return parsed.scheme == "https" and parsed.netloc in hosts and parsed.path.startswith("/")
+
+
 def check_disclosure_readback(operation, observed, kind):
     plan = operation["payload"].get("disclosure_plan")
     if plan is None:
@@ -344,6 +357,9 @@ def apply_platform(operation, event, *, protect_verified=False):
             return
         operation.pop("verification_issue", None)
         operation["planner_id"] = observed["planner_id"]
+        planner_url = observed.get("planner_url")
+        if https_link(planner_url, {"app.metricool.com"}) and urlsplit(planner_url).path.startswith("/planner/"):
+            operation["planner_url"] = planner_url
         if kind == "schedule_readback":
             operation["stage"] = "scheduled_verified"
         else:
@@ -374,6 +390,8 @@ def handoff_plan(workflow, subject, record, operations, media, requirements=None
     scope = workflow.status()["subjects"][subject]["scope"]
     trusted = record.get("trusted_handoff", {})
     proposed = record.get("handoff", {})
+    review_format = proposed.get("review_format")
+    require(review_format in {None, VOLUNTEER_REVIEW}, "unknown volunteer review format")
     required = required_destinations(brief, scope) if requirements is None else requirements["folders"].keys()
     folders = proposed.get("folders", {})
     if folders.keys() != required or any(not value or trusted.get("folders", {}).get(key) != value
@@ -426,6 +444,11 @@ def handoff_plan(workflow, subject, record, operations, media, requirements=None
     if requirements is not None:
         plan["story"] = requirements["story"]
         plan["media"] = {key: media[key.removeprefix("media:")]["kind"] for key in expected if key.startswith("media:")}
+    if review_format == VOLUNTEER_REVIEW:
+        plan["review_captions"] = {platform: op["payload"]["caption"] for platform, op in operations.items()
+                                   if op["stage"] in VERIFIED}
+        if requirements is not None:
+            plan["slack_host"] = requirements["slack_host"]
     return {"drive": "ready", "slack": "waiting", "operation_id": content_digest(plan), "plan": deepcopy(plan)}
 
 
@@ -455,10 +478,13 @@ def drive_readback(handoff, event, actors, earliest):
     actual = observed_drive_files(event["files"])
     require({key: item["sha256"] for key, item in actual.items()} == drive_files(handoff["plan"]),
             "Drive folder, file or digest differs from the approved handoff")
+    if "review_captions" in handoff["plan"]:
+        require(all(https_link(item["link"], {"drive.google.com", "docs.google.com"}) for item in actual.values()),
+                "volunteer review needs verified Google Drive links for the approved files")
     handoff.update(drive="verified", slack="ready", drive_receipt=deepcopy(event))
 
 
-def slack_preview(handoff):
+def slack_preview(handoff, operations=None):
     receipt = handoff["drive_receipt"]
     platforms = handoff["plan"]["platforms"]
     all_verified = all(op["status"] in VERIFIED and not op.get("verification_issue") for op in platforms.values())
@@ -470,7 +496,47 @@ def slack_preview(handoff):
                "platforms": platforms, "drive_links": [item["link"] for item in receipt["files"]]}
     if "story" in handoff["plan"]:
         preview.update(story=handoff["plan"]["story"], approved_media=handoff["plan"]["media"])
+    plan = handoff["plan"]
+    if "review_captions" in plan:
+        captions = plan["review_captions"]
+        planner_urls = {platform: (operations or {}).get(platform, {}).get("planner_url") for platform in captions}
+        if not all(planner_urls.values()) or len(set(planner_urls.values())) != len(planner_urls):
+            return None
+        actual = observed_drive_files(receipt["files"])
+        folder = plan["folders"]["dog_records"]
+        drive_links = {key: actual[folder, plan["files"][key]["name"]]["link"]
+                       for key in plan["placements"]["dog_records"]}
+        sections = [status]
+        if "story" in plan:
+            story = plan["story"]
+            sections.insert(0, f"{', '.join(story['dogs'])} — {story['type'].replace('_', ' ').title()}")
+        sections.append("Google Drive review files\n" + "\n".join(
+            f"{plan['files'][key]['name']}: {link}" for key, link in drive_links.items()))
+        for platform in ("facebook", "instagram"):
+            label = platform.title()
+            if platform not in captions:
+                if platform in platforms:
+                    sections.append(f"{label}: {platforms[platform]['status']}")
+                continue
+            slot = eastern(platforms[platform]["scheduled_at"])
+            scheduled = f"{slot:%A, %B} {slot.day}, {slot.year} at {slot:%I:%M %p}".replace(" at 0", " at ")
+            sections.append(f"{label} — scheduled {scheduled} Eastern\nPlanner: {planner_urls[platform]}\n\n{captions[platform]}")
+        preview.update(drive_review_files=drive_links, planner_links=planner_urls, text="\n\n".join(sections))
     return preview
+
+
+def verify_review_reply(event, preview, plan):
+    require(type(event.get("match_count")) is int and event["match_count"] == 1
+            and event.get("observed_text") == preview["text"],
+            "Slack readback must show one exact volunteer review reply")
+    reply_id = event["reply_id"]
+    require(isinstance(reply_id, str) and re.fullmatch(r"[0-9]+\.[0-9]+", reply_id)
+            and reply_id != preview["thread"]["parent_ts"], "Slack review needs the actual reply timestamp")
+    permalink = event.get("reply_permalink")
+    hosts = {"app.slack.com", plan.get("slack_host")}
+    require(https_link(permalink, hosts) and urlsplit(permalink).path ==
+            f"/archives/{preview['thread']['channel_id']}/p{reply_id.replace('.', '')}",
+            "Slack reply permalink must identify the verified reply in the originating channel")
 
 
 class HandoffAttempts:
@@ -583,8 +649,9 @@ def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff
             else:
                 require(handoff and handoff["slack"] == "ready" and handoff["plan"]["platforms"] == platform_snapshot(operations),
                         "Slack intent requires current verified Drive evidence")
-                candidate = handoff
-                preview = slack_preview(handoff)
+                preview = slack_preview(handoff, operations)
+                require(preview is not None, "Slack intent requires verified planner links for the review reply")
+                candidate = {**handoff, "authorized_preview": preview}
                 digest, earliest = content_digest(preview), aware(handoff["drive_receipt"]["verified_at"])
                 partial = preview["status"] == "PARTIAL"
             attempts.intent(target, event, candidate, actors, digest, earliest, partial)
@@ -615,13 +682,16 @@ def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff
                     "Slack readback needs verified Drive evidence and a reply ID")
             require(attempts is not None or candidate["plan"]["platforms"] == platform_snapshot(operations),
                     "published results changed since this Drive handoff")
-            preview = slack_preview(candidate)
-            require(thread_equal(event.get("thread"), preview["thread"])
+            preview = pending["candidate"]["authorized_preview"] if attempts is not None else slack_preview(candidate, operations)
+            require(preview is not None and thread_equal(event.get("thread"), preview["thread"])
                     and event.get("message_digest") == content_digest(preview),
                     "Slack reply differs from the verified preview or originating parent")
+            if "text" in preview:
+                verify_review_reply(event, preview, candidate["plan"])
             authorize_handoff_readback(event, record["trusted_handoff"]["actors"], event["message_digest"],
                                        aware(candidate["drive_receipt"]["verified_at"]), "Slack handoff")
             candidate.update(slack="verified", slack_receipt=deepcopy(event))
+            candidate["verified_slack_preview"] = preview
             if attempts is not None:
                 attempts.finish("slack", event)
         else:
@@ -629,7 +699,19 @@ def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff
     if handoff is None:
         handoff = current_plan()
     if handoff["drive"] == "verified":
-        handoff["slack_preview"] = slack_preview(handoff)
+        pending = attempts.active.get("slack") if attempts is not None else None
+        if pending and pending["candidate"]["operation_id"] == handoff["operation_id"]:
+            preview = pending["candidate"]["authorized_preview"]
+        else:
+            preview = handoff.get("verified_slack_preview") or slack_preview(handoff, operations)
+        if preview is not None:
+            handoff["slack_preview"] = preview
+        elif handoff["slack"] == "ready":
+            handoff["slack"] = "waiting"
+            missing = [platform.title() for platform in handoff["plan"]["review_captions"]
+                       if not operations[platform].get("planner_url")]
+            handoff["slack_reason"] = (f"Verify the {' and '.join(missing)} planner link for the Slack reply." if missing
+                                       else "Verify distinct Facebook and Instagram planner links for the Slack reply.")
         handoff["refresh_required"] = handoff["plan"]["platforms"] != platform_snapshot(operations)
     if attempts is not None:
         planned = current_plan() if handoff.get("refresh_required") else handoff
