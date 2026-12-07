@@ -1,6 +1,6 @@
 # Dog Story Workflow
 
-v0.1 · Design approved by David Cristinzio on December 6, 2026 · Offline checkpoint and review
+v0.1 · Offline baseline accepted by David Cristinzio on December 6, 2026 · Implementation commit `0dfc2f5`
 
 Turn an authorized Slack story into verified Facebook and Instagram results, a Drive record, and a reply in the originating Slack thread. Reuse the [Research Agent](../../02-Agents/Research-Agent.md), [Content Workflow](../Content-Workflow.md), [Image Workflow](../Image-Workflow.md), [Publishing Workflow](../Publishing-Workflow.md), and [shared state contract](../Shared/State-Management.md). The [Foundation operating rules](../../01-Foundation/Social-Media-Rules.md) and [approval rules](../../01-Foundation/Approval-Rules.md) govern each action.
 
@@ -47,7 +47,6 @@ Keep automatic courtesy reposts and the one-time `3` → `5` intake trigger inac
 
 The [offline coordinator](../dog_story_workflow.py) accepts a local intake record and saved Content, Image and Publishing evidence. The intake binds the exact parent and authorization to dog IDs and an intake event. Each state checkpoint records the active classification, Research revision, exact approvals, attempts and readbacks. Review the next action, scope and holds separately for Facebook, Instagram, Drive and Slack. Use the [local record format](Local-Records.md) to start or reload a checkpoint.
 
-1. Review the offline coordinator and [acceptance coverage](Acceptance.md) before establishing the implementation baseline.
-2. Confirm the live connector configuration and the established media handoff. Run a scoped read-only source and destination validation before seeking separate authorization for a live pilot, one exact payload or handoff at a time.
+The accepted baseline covers local checkpointing, offline replay, and the [acceptance cases](Acceptance.md). Before a live pilot, confirm the connector configuration and the established media handoff. Run a scoped read-only source and destination validation, then obtain separate authorization for the exact posts and handoffs.
 
 Live configuration still needs the actual dog-story source and parent, trusted actor IDs, exact Drive folder IDs and intended recipient access, and evidence of the established Metricool media upload and format/disclosure verification for the intended accounts. The earlier read-only checks established connector reachability. [Phase 07 capability evidence](../Publishing-Workflow-Design.md)
