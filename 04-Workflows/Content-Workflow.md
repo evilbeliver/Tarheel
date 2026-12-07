@@ -17,6 +17,8 @@ The first command displays the state by subject and platform. The second returns
 
 The Writing handoff includes verified public fact text and links, the selected writing scope, minimal source references, and structured holds. Private source locations, raw source notes, media permissions and duplicate-check receipts stay in the restricted work record for the roles that need them. Review the Research classification of public facts before drafting.
 
+For weekly Facebook, `draft.disclosure_route` records `caption` or a verified native `ai_flag` route. The current default is `caption`. Critique checks the final line under P1 when the [Foundation caption rule](../01-Foundation/Social-Media-Rules.md#media-disclosure) applies. The copy approval digest covers the exact draft and its disclosure decision.
+
 ## Record and handoffs
 
 | Field | Purpose |

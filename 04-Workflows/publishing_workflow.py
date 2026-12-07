@@ -10,7 +10,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 from content_workflow import (
-    WorkflowError, content_digest, draft_checks, replay, require, valid_receipt,
+    DISCLOSURE_EFFECTIVE_AT, WorkflowError, content_digest, draft_checks, has_caption_disclosure, replay, require, valid_receipt,
 )
 from image_workflow import build_request, evaluate
 from workflow_state import WorkRecord
@@ -141,6 +141,23 @@ def scoped_receipt(evidence, digest, earliest):
     return checked_at
 
 
+def disclosure_plan(draft, target, origin, as_of):
+    if as_of < DISCLOSURE_EFFECTIVE_AT and "disclosure_route" not in draft and "ai_generated_flag_supported" not in target:
+        return None  # Preserve the operation digests of historical offline records.
+    if origin == "generated" and draft["platform"] == "facebook":
+        route = draft.get("disclosure_route", "caption")
+        require(route in {"caption", "ai_flag"}, "unknown Facebook disclosure route")
+        if route == "caption":
+            require(has_caption_disclosure(draft["caption"]), "Facebook caption disclosure must be in the exact approved copy")
+            return {"route": "caption"}
+    support = target.get("ai_generated_flag_supported")
+    require(type(support) is bool, "AI-generated flag control is unverified")
+    if support:
+        return {"route": "ai_flag", "is_ai_generated": origin == "generated"}
+    require(origin == "authentic", "generated media requires a supported disclosure route")
+    return {"route": "unavailable"}
+
+
 def submission(workflow, subject, platform, wanted, config, media, as_of, brief, scope):
     status = workflow.status()["subjects"][subject]["items"][platform]
     require(status["stage"] == "approved", "current approved copy is required")
@@ -172,6 +189,8 @@ def submission(workflow, subject, platform, wanted, config, media, as_of, brief,
         "scheduled_at": scheduled.isoformat(), "caption": draft["caption"], "copy_digest": copy["digest"],
         "media": chosen, "disclosure": disclosure, "slot_exception": slot_exception,
     }
+    if plan := disclosure_plan(draft, target, disclosure, as_of):
+        payload["disclosure_plan"] = plan
     earliest = max([aware(brief["as_of"]), aware(copy["approval"]["at"])] +
                    [aware(entry["approved_at"]) for entry in chosen])
     return payload, earliest
@@ -249,6 +268,38 @@ def compare_readback(operation, event):
     return observed
 
 
+def check_disclosure_readback(operation, observed, kind):
+    plan = operation["payload"].get("disclosure_plan")
+    if plan is None:
+        return
+    route = plan["route"]
+    flag = observed.get("is_ai_generated")
+    result = {"route": route, "status": "unverified"}
+    if type(flag) is bool:
+        result["is_ai_generated"] = flag
+    if label := observed.get("platform_label"):
+        result["platform_label"] = label
+    if observed.get("disclosure_required") is True:
+        result["disclosure_required"] = True
+    if label or result.get("disclosure_required"):
+        result["status"] = "review_required"
+    elif route == "caption":
+        result["status"] = "verified"  # The caption already matched the approved payload.
+    elif type(flag) is bool and flag is not plan.get("is_ai_generated", False):
+        result["status"] = "mismatch"
+    elif kind == "published_readback" and route == "ai_flag":
+        # Publication history may omit this flag. Carry forward independent planner evidence.
+        prior = operation.get("disclosure_verification", {})
+        if prior.get("status") == "verified":
+            result = prior
+    elif type(flag) is bool:
+        result["status"] = "verified"
+    operation["disclosure_verification"] = result
+    require(result["status"] != "review_required", "platform label or required disclosure needs review")
+    require(result["status"] != "mismatch", "AI-generated media flag differs from the approved disclosure")
+    require(route != "ai_flag" or result["status"] == "verified", "AI-generated media flag readback is unverified")
+
+
 def apply_platform(operation, event, *, protect_verified=False):
     require(event.get("operation_id") == operation.get("operation_id") and operation.get("operation_id"),
             "receipt belongs to a different platform operation")
@@ -285,6 +336,12 @@ def apply_platform(operation, event, *, protect_verified=False):
                 operation["stage"] = "submitted_unverified"
             operation["receipts"].append(deepcopy(event))
             return
+        try:
+            check_disclosure_readback(operation, observed, kind)
+        except WorkflowError as exc:
+            operation["verification_issue"] = str(exc)
+            operation["receipts"].append(deepcopy(event))
+            return
         operation.pop("verification_issue", None)
         operation["planner_id"] = observed["planner_id"]
         if kind == "schedule_readback":
@@ -304,7 +361,9 @@ def platform_snapshot(operations):
     return {name: {"status": op["stage"], "operation_id": op.get("operation_id"),
                    "planner_id": op.get("planner_id"), "post_id": op.get("post_id"),
                    "scheduled_at": op.get("payload", {}).get("scheduled_at"),
-                   "verification_issue": op.get("verification_issue")}
+                   "verification_issue": op.get("verification_issue"),
+                   **({"disclosure_plan": op["payload"]["disclosure_plan"]} if "disclosure_plan" in op.get("payload", {}) else {}),
+                   **({"disclosure_verification": op["disclosure_verification"]} if "disclosure_verification" in op else {})}
             for name, op in operations.items()}
 
 

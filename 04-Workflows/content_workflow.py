@@ -16,6 +16,9 @@ MANDATORY = {"F1", "F2", "F3", "F4", "F5", "F6", "P1", "P2", "P3"}
 EDITORIAL = {"B1", "S1", "H1"}
 URL = re.compile(r"https?://[^\s<>]+")
 HASHTAG = re.compile(r"(?<!\w)#(\w+)")
+# Matches the effective date and caption route in Foundation's Media disclosure rule.
+DISCLOSURE_EFFECTIVE_AT = datetime.fromisoformat("2026-12-07T00:00:00-05:00")
+AI_DISCLOSURE_SENTENCE = "Image generated with AI."
 
 
 class WorkflowError(ValueError):
@@ -48,6 +51,10 @@ def valid_receipt(event, earliest=None):
 
 def clean_links(caption):
     return {link.rstrip(".,!?:;)") for link in URL.findall(caption)}
+
+
+def has_caption_disclosure(caption):
+    return caption.rstrip("\r\n").splitlines()[-1:] == [AI_DISCLOSURE_SENTENCE]
 
 
 def dog_links(brief, scope):
@@ -188,7 +195,7 @@ def approval_basis(brief, scope, row, eligible):
     return content_digest({"scope": scope, "details": details, "facts": brief["public_facts"], "sources": sources})
 
 
-def draft_checks(draft, brief):
+def draft_checks(draft, brief, *, as_of=None):
     """Return mandatory check IDs that can be verified mechanically from the draft."""
     caption = draft["caption"]
     links = clean_links(caption)
@@ -215,6 +222,12 @@ def draft_checks(draft, brief):
         draft.get("character_count") != len(caption) or len(caption) > 2200
     ):
         errors.add("P3")
+    if brief["workflow"] == "weekly" and draft["platform"] == "facebook" and (
+        "disclosure_route" in draft or (as_of or datetime.fromisoformat(brief["as_of"])) >= DISCLOSURE_EFFECTIVE_AT
+    ):
+        route = draft.get("disclosure_route", "caption")
+        if route not in {"caption", "ai_flag"} or (route == "caption" and not has_caption_disclosure(caption)):
+            errors.add("P1")
     return errors
 
 
@@ -467,6 +480,8 @@ class ContentWorkflow:
                 item.update(stage="retry_exhausted", exhausted_step="writing")
             return
         require(event.get("decision") == "approved", "copy approval requires an explicit approved decision")
+        require(not draft_checks(draft, subject["briefs"][-1]["brief"], as_of=datetime.fromisoformat(event["at"])),
+                "copy approval requires a compliant final caption including applicable disclosure")
         revision["approval"] = deepcopy(event)
         item["approval"] = {"draft_index": item["active"], "basis": item["basis"], "receipt": deepcopy(event)}
         item["stage"] = "approved"

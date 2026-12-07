@@ -37,6 +37,8 @@ Read the four Foundation files and the [Research Agent source brief contract](Re
 | Weekly copy package | Date, verified observance, objective and angle, plus one text-only image concept and full prompt for the day as required by the weekly workflow. Image generation is a later phase. |
 | Held input | No caption for that scope. Return the reason, affected item, and evidence or approval needed to resume. |
 
+For weekly Facebook, record `disclosure_route` and apply the [Foundation caption disclosure rule](../01-Foundation/Social-Media-Rules.md#media-disclosure) before critique and copy approval. Instagram's generated-media setting passes to Publishing through approved media provenance. Review any later caption change as a new draft revision.
+
 The [Writing evaluator](../06-Quality/Evaluators/Writing-Evaluator.md) checks source use, platform requirements, and editorial quality. Dry-run results leave human approvals pending.
 
 ## Phase 03 approval

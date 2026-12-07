@@ -1,13 +1,13 @@
 # Social media operating rules
 
-Version: 1.0 | First official version
+Version: 1.1 | Media disclosure update, December 7, 2026 Eastern
 
 ## Platform standards
 Create complete, platform-specific Facebook and Instagram captions. Use 3–5 relevant hashtags per platform (weekly guidelines v2), including #TarheelWeimaranerRescue and a relevant rescue/topic tag. Avoid unrelated trends and #fyp, #viral, #explorepage. Embed hashtags in final copy, not a separate bank. Instagram maximum 2,200 characters including spaces, line breaks, emojis and hashtags; provide final count. Use one primary CTA, verified URLs and approved facts. Applying these hashtag/count conventions to all dog posts is a proposed shared default; retain any approved dog-specific exceptions.
 
 ## Weekly seven-day workflow (preserve existing process)
 1. Propose seven daily observances for the requested date range, with date, holiday, objective and angle; verify observances and dates. Obtain topic approval. Honor explicit exceptions (e.g., a separately planned campaign/day).
-2. Produce full FB/IG captions for each approved day with metadata, hashtags, final IG count, image concept and full image prompt. Obtain written copy approval before generating images.
+2. Produce full FB/IG captions for each approved day with metadata, hashtags, final IG count, image concept and full image prompt. Apply the [media disclosure rules](#media-disclosure) before written copy approval. Obtain copy approval before generating images.
 3. Produce exactly one independent square image per approved day; obtain image approval. Match image to observance and post, not generic imagery.
 4. Schedule approved posts at 9:30 AM Eastern in Metricool using correct brand and date. Verify each platform and each day; report exceptions, not blanket success. Do not overwrite unrelated campaign content.
 
@@ -32,8 +32,19 @@ All times Eastern (America/New_York; observe daylight saving). Slots express pri
 
 Foster updates have primary 3:30 priority, overflow at 6:30; remaining evening slots accommodate medical/hospice/courtesy/alumni. No automatic repost or rollover without checking status, permission and existing posts. Four-week courtesy repost details (anchor, eligibility and approval) need confirmation before automation. Never use a blocked prefix or guess from a channel name.
 
+## Media disclosure
+
+| Workflow | Facebook | Instagram |
+|---|---|---|
+| Weekly with generated imagery | AI disclosure is approved. When using Metricool's caption disclosure route, put the exact sentence “Image generated with AI.” on the final line of the draft before copy approval. Verify that line in the planner caption readback. | Carry generated provenance into the approved publishing payload, enable the AI-generated media flag, and verify it is on in the planner readback. |
+| Real dog story | Use authorized authentic photos or clips. Keep the controllable AI-generated media flag off and verify it where exposed. | Use authorized authentic photos or clips. Keep the controllable AI-generated media flag off and verify it where exposed. |
+
+Standard crops, collages, resizing, and logo overlays preserve authentic media provenance, as does AI-assisted caption drafting. Verify the configured disclosure route against each platform and keep the actual planner evidence. Record a setting that cannot be read as `unverified`. If a platform applies its own label or requires disclosure, record the observed state and use the [existing verification and escalation rules](Approval-Rules.md#preflight-and-verification). Comply with required disclosure.
+
+Bind the disclosure decision to the exact approved caption and media in the publishing payload. If applying disclosure changes an approved caption or image, return the affected scope through the [existing reapproval rules](Approval-Rules.md#human-gates) and renew authorization for the changed scheduling payload.
+
 ## Publishing and handoff
-Use the existing proven Metricool method, not a new upload strategy without validation. Dog posts require AI label/flag off where controllable and truthful (authentic photos or supplied clips); never evade platform-required disclosure. Weekly generated images follow applicable platform disclosure requirements. Confirm brand, FB/IG, date/time, approved copy and correct asset before submission. Check both platform results separately, including AI setting when applicable; retain IDs and receipts. Scheduled is not published. If the setting cannot be verified, report it as unverified.
+Preserve Tarheel's established Metricool upload method. Confirm brand, platform, date, time, approved copy, media, and disclosure before submission. Verify both platforms independently and retain IDs and receipts. Record scheduled and published results separately.
 
 For dog stories, use Google Drive for approved assets and records, then update the originating Slack thread with Drive links and verified scheduling information. Rainbow Bridge copy and graphic also go to the Website Rainbow Bridge folder. Adopted copy and graphic also go to Website Happy Tails folder. Alumni copy and graphic aslo go to Website-Alum folder. Do not invent Drive paths or links. Post handoff only after relevant facts are verified; partial completion must be labeled accurately.
 

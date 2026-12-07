@@ -34,6 +34,8 @@ sips --resampleWidth 720 candidate-crop.jpg --out candidate-resized.jpg
 
 Submit one local PNG or JPEG candidate. The record has a `candidate` object with `asset_id`, `revision`, `request_digest`, `preparer`, `origin`, `layout`, `sha256`, `width`, `height`, `photo_uses[]`, `branding`, and `disclosure`. For each original, supply its `original_id`, `sha256`, and applied `operations[]`. Leave `photo_uses` empty for weekly generated artwork. The `branding` object records the request's `logo_sha256` and `method: "overlay"`, or `"original_mark"` on an unchanged authorized photo already bearing the mark. Disclosure records the truthful origin and `platform_preflight: "pending"`.
 
+Publishing uses the approved origin and file digest to bind the [Foundation disclosure decision](../01-Foundation/Social-Media-Rules.md#media-disclosure) to the exact payload. Retain original references and the non-generative edit record for authentic media.
+
 ```sh
 python3 -B 04-Workflows/image_workflow.py path/to/content-record.json post \
   --image-record path/to/image-record.json --asset candidate.jpg \

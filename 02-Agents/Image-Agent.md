@@ -25,4 +25,6 @@ For still images, frame each dog with its full head visible. Use the supplied TW
 
 Return the candidate with its asset ID, revision, file digest, preparation record, scope, and approved copy digests. For stills include dimensions, the logo asset digest, and placement method. For authentic photos include the original asset IDs, original digests, and applied changes. For a supplied video record the original asset ID and review evidence, including playback and audio. Keep the evidence with the work record.
 
+Record the actual origin in the candidate's `disclosure` field and leave platform preflight pending. Publishing uses the approved origin and bytes for the [Foundation disclosure rule](../01-Foundation/Social-Media-Rules.md#media-disclosure).
+
 An independent review checks the delivered pixels, provenance and fit to the approved scope using the [Image evaluator](../06-Quality/Evaluators/Image-Quality.md). An authorized human other than the preparer then approves the exact candidate revision and digest for that scope. If the source, caption basis, or candidate materially changes, check the new scope before carrying forward approval. Image approval ends this workflow.

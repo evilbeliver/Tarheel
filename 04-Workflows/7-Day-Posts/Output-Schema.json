@@ -33,7 +33,26 @@
         "operation_id": {"$ref": "#/$defs/digest"},
         "planner_id": {"$ref": "#/$defs/text"},
         "scheduled_at": {"type": "string", "format": "date-time", "pattern": "T09:30:00-(04|05):00$"},
-        "readback_ref": {"$ref": "#/$defs/evidence"}
+        "readback_ref": {"$ref": "#/$defs/evidence"},
+        "disclosure_plan": {
+          "type": "object",
+          "required": ["route"],
+          "properties": {
+            "route": {"enum": ["caption", "ai_flag", "unavailable"]},
+            "is_ai_generated": {"type": "boolean"}
+          }
+        },
+        "disclosure_verification": {
+          "type": "object",
+          "required": ["route", "status"],
+          "properties": {
+            "route": {"enum": ["caption", "ai_flag", "unavailable"]},
+            "status": {"enum": ["verified", "unverified", "mismatch", "review_required"]},
+            "is_ai_generated": {"type": "boolean"},
+            "platform_label": {"type": "string"},
+            "disclosure_required": {"type": "boolean"}
+          }
+        }
       },
       "allOf": [
         {

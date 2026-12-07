@@ -31,4 +31,4 @@ Use an authentic authorized clip as the main visual or as a separate companion. 
 
 ## Handoff
 
-Record the asset and source bindings and follow the [Image evaluator](../../06-Quality/Evaluators/Image-Quality.md). Route a deficient candidate for scoped repair. Present a passing candidate for separate human image approval. The work record retains the approved copy and earlier candidates.
+Record the asset and source bindings and follow the [Image evaluator](../../06-Quality/Evaluators/Image-Quality.md). Use `candidate.disclosure` to carry the actual provenance to Publishing and leave platform preflight pending. The [Foundation media disclosure rule](../../01-Foundation/Social-Media-Rules.md#media-disclosure) defines how to treat standard edits and AI-assisted captions. Route a deficient candidate for scoped repair. Present a passing candidate for separate human image approval. The work record retains the approved copy and earlier candidates.

@@ -316,11 +316,18 @@ class WeeklyRun:
             subject["platforms"][platform] = {"schedule": schedule}
             result = {"status": stage}
             row["platforms"][platform] = result
+            if plan := operation.get("payload", {}).get("disclosure_plan"):
+                result["disclosure_plan"] = plan
+            if verification := operation.get("disclosure_verification"):
+                result["disclosure_verification"] = verification
             if stage != "blocked":
                 result["operation_id"] = operation["operation_id"]
             if stage == "scheduled_verified":
                 result.update(planner_id=operation["planner_id"], scheduled_at=operation["payload"]["scheduled_at"], readback_ref=ref)
-            else:
+            if verification and operation.get("verification_issue"):
+                action("review_disclosure", platform=platform, publishing_ref=ref)
+                row["notes"].append(f"{platform.capitalize()}: {operation['verification_issue']}")
+            elif stage != "scheduled_verified":
                 next_step = {"submitted_unverified": "reconcile_schedule", "retry_exhausted": "review_retry_limit",
                              "blocked": "schedule_preflight", "ready": "mock_schedule", "retry_ready": "mock_schedule"}[stage]
                 action(next_step, platform=platform, publishing_ref=ref)

@@ -269,7 +269,9 @@ class DogStoryRun:
             review["platforms"][platform]["evidence_ref"] = reference
             if operation.get("reason"):
                 review["platforms"][platform]["reason"] = operation["reason"]
-            if stage not in publishing.VERIFIED:
+            if operation.get("disclosure_verification") and operation.get("verification_issue"):
+                actions.append({"step": "review_disclosure", "platform": platform, "publishing_ref": reference})
+            elif stage not in publishing.VERIFIED:
                 step = {"blocked": "schedule_preflight", "ready": "mock_schedule", "retry_ready": "mock_schedule",
                         "submitted_unverified": "reconcile_schedule", "retry_exhausted": "review_retry_limit"}[stage]
                 actions.append({"step": step, "platform": platform, "publishing_ref": reference})
