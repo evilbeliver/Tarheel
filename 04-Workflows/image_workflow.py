@@ -19,6 +19,7 @@ CHECKS = {"association", "provenance", "composition", "branding", "head_visibili
           "privacy", "visual_integrity", "disclosure"}
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LOGO_PATH = Path("05-Knowledge/Brand/TWR_2.png")
+DOG_COLLAGE_REFERENCE = "dog-story-collage-v1"
 DIGEST = re.compile(r"[0-9a-f]{64}")
 JPEG_DIMENSION_MARKERS = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
                           0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
@@ -57,7 +58,7 @@ def eligible_sources(refs, dog_ids, source_ids, holds):
     return eligible
 
 
-def build_request(workflow, subject_id, media=None):
+def build_request(workflow, subject_id, media=None, *, available_originals=None):
     status = workflow.status()["subjects"][subject_id]
     request = {"work_id": workflow.work_id, "subject": subject_id, "workflow": workflow.workflow,
                "scope": status["scope"], "platforms": sorted(status["items"])}
@@ -92,6 +93,10 @@ def build_request(workflow, subject_id, media=None):
     require(len(ids) == len(set(ids)), "Research media asset IDs must be unique")
     image_blocked, photo_holds = holds_for(brief, request, set(ids), IMAGE_STEPS)
     video_blocked, video_holds = holds_for(brief, request, set(ids), VIDEO_STEPS)
+    if available_originals is not None:
+        missing = set(ids) - available_originals
+        photo_holds += sorted(missing)
+        video_holds += sorted(missing)
     eligible = eligible_sources(photo_refs, dog_ids, source_ids, photo_holds) if not image_blocked else []
     by_id = {photo["asset_id"]: photo for photo in eligible}
     for photo in photo_refs:
@@ -174,7 +179,8 @@ def check_candidate(request, candidate, asset_path, originals):
         source = next((video for video in request["eligible_videos"]
                        if video["asset_id"] == candidate["video_source_id"]), None)
         require(source and candidate["sha256"] == source["sha256"] and candidate["layout"] == "video"
-                and not any(candidate.get(key) for key in ("operations", "photo_uses", "branding")),
+                and not any(candidate.get(key) for key in ("operations", "photo_uses", "branding"))
+                and "layout_reference" not in candidate,
                 "video candidate must be an unchanged authorized supplied clip")
         return
 
@@ -193,7 +199,11 @@ def check_candidate(request, candidate, asset_path, originals):
             "candidate layout is outside the authorized scope")
     if request["origin"] == "generated":
         require(width == height and not photo_uses, "weekly candidate must be square with generated provenance")
+        require("layout_reference" not in candidate, "weekly artwork cannot use a dog-story collage reference")
         return
+    if "layout_reference" in candidate:
+        require(candidate["layout_reference"] == DOG_COLLAGE_REFERENCE and layout == "collage" and width == height,
+                "the dog-story collage reference requires a recognized square collage layout")
 
     eligible = {photo["asset_id"]: photo for photo in request["eligible_photos"]}
     ids = [use["original_id"] for use in photo_uses]

@@ -25,6 +25,12 @@ python3 -B 04-Workflows/publishing_workflow.py path/to/content-record.json post 
 
 A ready operation supplies the exact copy, asset hashes, target account, disclosure, and scheduling timestamp. An approval for a changed payload requires a new digest. The command can display a derived operation digest before mock preflight and scheduling approval are present. Its state stays blocked until both are provided.
 
+## Tarheel connector recovery
+
+The Colt pilot used the existing Metricool connector with direct attachment of the approved local collage for both platforms. Before an authorized dog-story submission, check the connector for the intended brand and accounts, verify the approved local media bytes, and obtain the exact approved copy and receipts from the [dog-story record](Dog-Stories/Local-Records.md#handoff-receipts-and-restart). If a prerequisite is unavailable, report the affected platform or shared artifact and retain the saved approvals.
+
+After an ambiguous submission, reconcile the recorded operation against the planner and publication history before retrying. Preserve each verified platform result. Retry only a confirmed absent operation with a clear slot, within the existing attempt budget and with the same approved caption, file, and schedule. [Shared recovery rules](Shared/Failure-Recovery.md#reconciliation-and-retry)
+
 ## Disclosure decision and readback
 
 Apply the [Foundation media disclosure rule](../01-Foundation/Social-Media-Rules.md#media-disclosure) on the established Metricool upload path. Set `trusted_targets.platforms.<platform>.ai_generated_flag_supported` from verified account capability when the route uses or checks a flag. Record `submissions.<platform>.disclosure` as `generated` or `authentic`, matching the approved candidate provenance. Local replay derives `payload.disclosure_plan` and binds it to the operation digest with the exact approved caption and file hashes.
@@ -36,6 +42,8 @@ Apply the [Foundation media disclosure rule](../01-Foundation/Social-Media-Rules
 | Dog story on Facebook or Instagram | An available native control uses `route: "ai_flag"` and `is_ai_generated: false`. A verified lack of control uses `route: "unavailable"`. | Normalize the observed flag when exposed. An unavailable readback stays `unverified`. An independent match can verify the schedule even when the platform exposes neither the control nor the setting. |
 
 `disclosure_verification` records the observed result. Carry platform-applied labels in `observed.platform_label` and provider disclosure requirements in `observed.disclosure_required`. Route these observations and flag discrepancies for review. Native flag verification requires planner evidence. Publication history that omits the flag can carry forward that planner evidence. Follow the [reapproval rules](../01-Foundation/Approval-Rules.md#human-gates) when an approved caption or image changes. The December 7, 2026 Eastern rule preserves the digests of earlier offline records that lack the newer disclosure fields.
+
+Record schedule and disclosure states separately for each platform. The Colt pilot receipt records a verified Facebook schedule with disclosure readback unavailable and a verified Instagram flag off. Require separate evidence of control availability for each target. A supported control with a missing flag readback remains unresolved. Keep an authentic-media flag off where it is controllable.
 
 ## Mock receipt handling
 

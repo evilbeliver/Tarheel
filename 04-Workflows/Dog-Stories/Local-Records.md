@@ -7,7 +7,11 @@ The coordinator replays supplied evidence in `offline_mock` mode and keeps diges
 ```sh
 python3 -B 04-Workflows/dog_story_workflow.py /path/to/story-work-directory manifest-1.json --expect-revision 0
 python3 -B 04-Workflows/dog_story_workflow.py /path/to/story-work-directory
+python3 -B 04-Workflows/dog_story_workflow.py /path/to/story-work-directory --media-only
+python3 -B 04-Workflows/dog_story_workflow.py /path/to/story-work-directory --approved-copy facebook
 ```
+
+On “try again,” reload the checkpoint for the known work ID or originating Slack parent. Use the saved next action and its exact artifact reference for the affected step. When the owner asks to focus on images, use `--media-only` on that same checkpoint. Add `--asset <candidate-id>` when a specific candidate is in scope. If the story or requested step cannot be identified, resolve that ambiguity before acting. These inspection commands return evidence for the operator and keep the checkpoint revision intact.
 
 ## Manifest and intake evidence
 
@@ -28,9 +32,17 @@ Set authorization `kind` to `owner_request` or `slack_tag`. Supply the authorize
 
 Add `slack_evidence` to each dog Research revision. Include the verified `workspace_id`, `thread`, `parent_source_id`, whether replies and history were checked, and the `reply_source_ids` and `history_source_ids` when present. The parent is a `slack_thread` source with the exact permalink. Other Slack sources carry their authorized channel IDs. Report per-dog status in `status_by_dog` with `status` and `source_id`. Include `adopted_by_foster` or `story_permission` when the story requires it. Record `is_repost: false` for an initial courtesy story. Use the [classification table](WORKFLOW.md#classification-and-scheduling) and the existing Research findings to hold conflicts or uncertain permissions.
 
+### Slack originals
+
+1. Record the authorized message permalink and Slack file ID with each original. Bind the reference to the pictured dog IDs and existing Research source IDs. Record discovered attachments with `accessible: false` until the bytes are retrieved and opened. Keep the retrieval attempt and failure reason in the restricted source evidence.
+2. Try the connector download. If the message is readable but download fails, recover the same file from the same message in the signed-in, authorized Slack app when available. Confirm the workspace, message and file ID. Open the photo or play the clip and check that it matches the authorized source. Record the route and SHA-256 of the original bytes. If both routes fail, report the exact attachment and reason and hold that asset. Another authorized original may proceed if it meets the story's media requirements.
+3. Add recovered bytes as `media.original.<asset_id>`. Mark the source reference accessible with the same digest in a new Research revision when availability or the digest was previously unknown. The coordinator checks the local digest and photo header before returning a preparation action. Opening the original and checking visible content or clip audio remain operator checks.
+
 In `duplicate_review`, record the result, `scheduled_checked`, `published_checked`, and evidence references per platform. Clearing an earlier match requires `resolved_match` with the matched Research `source_revision`, `still_present: false`, and an evidence ID. An overflow candidate needs an `overflow_authorization` from the owner with `decision`, `at`, `evidence_id`, `reason`, and the exact `scope` of `work_id`, `platform`, and `scheduled_at`. The Publishing request cites that same receipt and carries a fresh operation authorization.
 
 ## Handoff receipts and restart
+
+At copy approval, checkpoint the full `draft.caption` and matching `copy_approval` event for each platform in the existing Content record. Save exact line breaks, emoji and hashtags. Carry that record forward as the manifest links the media revision and scoped schedule authorization. `--approved-copy facebook` and `--approved-copy instagram` each return the current approved draft, digest and receipt. If a platform's exact copy or approval is missing or differs, hold that submission and identify the missing evidence. Preserve the other platform's verified results and any separately valid approval. A missing or unverifiable shared asset holds every submission that uses it. Treat summaries and superseded drafts as historical context.
 
 The review output lists platform states, slot proposals, a Drive plan or hold, and a Slack preview after verified Drive evidence. No live operation can be inferred from a mock state. The Phase 10 mock Publishing transcript supports `drive_intent` and `slack_intent`, each with the exact operation digest, timestamp, evidence ID and authorization. Include `allow_partial: true` only for an explicitly authorized partial handoff. A readback binds to that intent, verifies the exact operation, and records the result. Provide an independently approved `website_image` candidate when the story requires a website still and its social post uses video alone.
 

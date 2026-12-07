@@ -34,6 +34,8 @@ sips --resampleWidth 720 candidate-crop.jpg --out candidate-resized.jpg
 
 Submit one local PNG or JPEG candidate. The record has a `candidate` object with `asset_id`, `revision`, `request_digest`, `preparer`, `origin`, `layout`, `sha256`, `width`, `height`, `photo_uses[]`, `branding`, and `disclosure`. For each original, supply its `original_id`, `sha256`, and applied `operations[]`. Leave `photo_uses` empty for weekly generated artwork. The `branding` object records the request's `logo_sha256` and `method: "overlay"`, or `"original_mark"` on an unchanged authorized photo already bearing the mark. Disclosure records the truthful origin and `platform_preflight: "pending"`.
 
+When using the [optional dog-story collage guide](../05-Knowledge/Brand/Dog-Story-Collage.md), set `candidate.layout_reference` to `dog-story-collage-v1`. Use a square collage and list the lead original first in `photo_uses`. The existing candidate digest binds the layout reference and original order to the independent review and human approval. The reviewer checks the rendered composition and any headline against the source story.
+
 Publishing uses the approved origin and file digest to bind the [Foundation disclosure decision](../01-Foundation/Social-Media-Rules.md#media-disclosure) to the exact payload. Retain original references and the non-generative edit record for authentic media.
 
 ```sh

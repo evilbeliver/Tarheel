@@ -15,6 +15,8 @@ from workflow_state import WorkRecord, approval, schedule_state
 
 require = content.require
 RECORDS = {"dog_intake", "dog_policy", "dog_slots", "content", "media", "publishing"}
+MEDIA_ACTIONS = {"prepare_image", "prepare_video", "resolve_media", "image_review", "image_approval",
+                 "image_held", "video_review", "video_approval", "video_held"}
 
 
 def media_state(result, reference):
@@ -146,6 +148,44 @@ class DogStoryRun:
             candidates[key] = {**result, "kind": kind}
         return candidates
 
+    def media_preparation_action(self):
+        dog = self.brief["dog"]
+        dog_ids = set(self.intake["dog_ids"])
+        available = set()
+        issues = {}
+        for field in ("photo_references", "video_references"):
+            for original in dog.get(field, []):
+                asset = original.get("asset_id")
+                pictured = set(original.get("dog_ids", []))
+                if (not asset or not pictured or not pictured <= dog_ids
+                        or original.get("authentic") is not True or original.get("authorized_use") is not True):
+                    continue
+                reference = self.originals.get(asset)
+                if original.get("accessible") is not True or not reference:
+                    issues[asset] = "Authorized original has no verified local download."
+                    continue
+                if reference["sha256"] != original.get("sha256"):
+                    issues[asset] = "Local bytes differ from the authorized original digest."
+                    continue
+                if field == "photo_references":
+                    try:
+                        width, height = image.image_dimensions(self.work.path(reference["path"]))
+                        require(width > 0 and height > 0, "photo dimensions are invalid")
+                    except (OSError, ValueError):
+                        issues[asset] = "Local original does not have a readable PNG or JPEG header."
+                        continue
+                available.add(asset)
+        request = image.build_request(self.workflow, self.subject, available_originals=available)
+        action = {"step": request["stage"] if request["stage"] != "held" else "resolve_media",
+                  "reason": request.get("reason"), "content_ref": self.records["content"]}
+        if issues:
+            action["original_issues"] = issues
+        if request["stage"] == "prepare_image":
+            action.update(layout=request["layout"], originals=[photo["asset_id"] for photo in request["eligible_photos"]])
+        elif request["stage"] == "prepare_video":
+            action.update(layout=request["layout"], originals=[video["asset_id"] for video in request["eligible_videos"]])
+        return action
+
     def proposals(self, duplicate_holds):
         result = {}
         for platform in self.intake["platforms"]:
@@ -242,9 +282,7 @@ class DogStoryRun:
                 actions.append({"step": result["stage"] if result["stage"] != "held" else "resolve_media",
                                 "asset": key, "media_ref": reference})
         if not candidates:
-            request = image.build_request(self.workflow, self.subject)
-            actions.append({"step": request["stage"] if request["stage"] != "held" else "resolve_media",
-                            "reason": request.get("reason"), "content_ref": self.records["content"]})
+            actions.append(self.media_preparation_action())
         duplicate_holds = {platform: reason for platform in self.intake["platforms"]
                            if (reason := rules.duplicate_hold(self.briefs, platform))}
         review["slots"] = self.proposals(duplicate_holds)
@@ -304,6 +342,21 @@ class DogStoryRun:
             preview = handoff["slack_preview"]
             review["slack"].update(preview=preview, operation_id=content.content_digest(preview))
 
+    def review_media_only(self, review, checkpoint, asset):
+        media = checkpoint["subjects"][self.subject]["media"]
+        require(asset is None or asset in media, "candidate is outside this dog-story record or its Research scope is held")
+        actions = [action for action in review["next_actions"]
+                   if action["step"] in MEDIA_ACTIONS and (asset is None or action.get("asset") == asset)]
+        result = {key: review[key] for key in ("work_id", "mode", "scope", "revision", "archive_ref")}
+        result["next_actions"] = actions
+        result["media"] = {key: {**item, "review_ref": self.records["media"][f"{key}.review"]}
+                           for key, item in media.items() if asset is None or key == asset}
+        if self.research_reason:
+            result["hold"] = self.research_reason
+        elif pending := [platform for platform, item in self.current["items"].items() if item["stage"] != "approved"]:
+            result["hold"] = f"Current copy approval is required for {', '.join(pending)} before media preparation."
+        return result
+
 
 def load_run(work, checkpoint):
     run = DogStoryRun(work, checkpoint["records"])
@@ -317,13 +370,27 @@ def main():
     parser.add_argument("directory", type=Path, help="authorized local work directory for the intake event")
     parser.add_argument("manifest", nargs="?", help="work-relative JSON manifest to checkpoint")
     parser.add_argument("--expect-revision", type=int)
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument("--media-only", action="store_true", help="inspect only media work in the saved story")
+    view.add_argument("--approved-copy", choices=content.PLATFORMS, help="retrieve one exact approved platform caption and receipt")
+    parser.add_argument("--asset", help="limit --media-only to one candidate in the saved story")
     args = parser.parse_args()
     try:
+        require(args.asset is None or args.media_only, "--asset requires --media-only")
+        require(args.manifest is None or not (args.media_only or args.approved_copy), "scoped inspection requires a saved checkpoint")
         work = WorkRecord(args.directory)
         previous = work.load()
         if args.manifest is None:
             require(previous is not None and args.expect_revision is None, "inspection requires an existing checkpoint")
-            _, review = load_run(work, previous)
+            run, review = load_run(work, previous)
+            if args.media_only:
+                review = run.review_media_only(review, previous, args.asset)
+            elif args.approved_copy:
+                item = run.current["items"].get(args.approved_copy, {})
+                require(not run.research_reason and item.get("stage") == "approved",
+                        f"{args.approved_copy} has no current approved caption in this story")
+                review = {key: review[key] for key in ("work_id", "scope", "revision", "archive_ref")}
+                review.update(platform=args.approved_copy, approved_copy=item["approved_copy"])
         else:
             base = previous["revision"] if previous else 0
             manifest = json.loads(work.path(args.manifest).read_bytes())

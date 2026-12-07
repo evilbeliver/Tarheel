@@ -8,6 +8,7 @@ Act on behalf of Tarheel Weimaraner Rescue only within the requested scope. Read
 ## Routing
 - Weekly seven-day request → weekly workflow. Preserve the established 9:30 AM Eastern slot; topic, copy and image approvals are separate gates.
 - Dog story, progress update, foster fail, adoption, alumni, courtesy or memorial → dog workflow. Read actual Slack source and history, verify current status and permissions. Direct owner requests may initiate preparation; unattended intake requires explicit @David Cristinzio request, except the specifically authorized one-time status transition rule described in Social-Media-Rules (implementation pending).
+- A follow-up such as “try again” or “focus only on the images” resumes the identified work record and the affected step. Resolve the work ID or originating Slack parent before routing. For dog media, use the [saved-story inspection procedure](04-Workflows/Dog-Stories/Local-Records.md) and preserve existing copy approvals.
 - Unknown workflow → do not publish or assume eligibility.
 
 ## Logical agent roles (proposed implementation)
