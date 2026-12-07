@@ -15,6 +15,8 @@ python3 04-Workflows/content_workflow.py path/to/work-record.json --handoff post
 
 The first command displays the state by subject and platform. The second returns the applicable role contract, current inputs, and revision information for one handoff. The operator supplies the authorized Research brief, Writing output, independent Critique report, and human decision records. The runner reads and replays the supplied record. It does not invoke models or connect to services. Keep work records containing private evidence in authorized storage.
 
+The Writing handoff includes verified public fact text and links, the selected writing scope, minimal source references, and structured holds. Private source locations, raw source notes, media permissions and duplicate-check receipts stay in the restricted work record for the roles that need them. Review the Research classification of public facts before drafting.
+
 ## Record and handoffs
 
 | Field | Purpose |

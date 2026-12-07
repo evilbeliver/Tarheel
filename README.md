@@ -38,6 +38,8 @@ The repository contains the agents' instructions, writing and image skills, revi
 
 David Cristinzio accepted the Phase 10 Dog Story Workflow v0.1 offline baseline on December 6, 2026. It covers Slack intake evidence, review and approval, saved-state recovery, and simulated Metricool, Drive, and Slack operations. [Dog Story Workflow](04-Workflows/Dog-Stories/WORKFLOW.md) · [Acceptance record](04-Workflows/Dog-Stories/Acceptance.md)
 
+Phase 11 documents the offline readiness results, backup restore drills, and remaining live pilot checks. [Operational readiness report](06-Quality/Operational-Readiness.md)
+
 Use Tarheel's existing authorized process for live publishing. The local runners help check and replay the records that an operator supplies. Live rollout depends on verified media and disclosure controls, exact Drive destinations, and authorization for the specific posting or handoff.
 
 ## For workflow operators

@@ -13,6 +13,7 @@ from content_workflow import (
     WorkflowError, content_digest, draft_checks, replay, require, valid_receipt,
 )
 from image_workflow import build_request, evaluate
+from workflow_state import WorkRecord
 
 
 EASTERN = ZoneInfo("America/New_York")
@@ -50,13 +51,14 @@ def read_json(path):
 
 
 def approved_media(workflow, subject, configs, base):
+    work = WorkRecord(base)
     result = {}
     for name, config in configs.items():
-        record = read_json(base / config["record"])
+        record = read_json(work.path(config["record"]))
         video = record["candidate"]["origin"] == "authentic_video"
         request = build_request(workflow, subject, "video" if video else "image")
-        originals = {key: base / path for key, path in config.get("originals", {}).items()}
-        checked = evaluate(workflow, request, record, base / config["file"], originals)
+        originals = {key: work.path(path) for key, path in config.get("originals", {}).items()}
+        checked = evaluate(workflow, request, record, work.path(config["file"]), originals)
         require(checked["stage"] == ("video_approved" if video else "image_approved"),
                 f"{name} has no current media approval")
         result[name] = {"kind": "video" if video else "image", "candidate_digest": checked["candidate_digest"],

@@ -12,7 +12,7 @@ Read the four Foundation files and the [Research Agent source brief contract](Re
 
 | Input | Required details |
 |---|---|
-| Source brief | Approved Research v0.1 shape, including `work_id`, `revision`, `as_of`, `workflow`, `result`, source references, `public_facts[]`, `findings[]` and `handoff`. Read the selected `weekly_days[]` entries or the `dog` details that belong to this request. |
+| Source brief | The [Writing handoff](../04-Workflows/Content-Workflow.md#run-a-work-record) from the approved Research brief, including `work_id`, `revision`, `as_of`, `workflow`, `result`, scoped source references, `public_facts[]`, structured holds and `handoff`. Use the selected `weekly_days[]` entry or the `dog` details for this request. |
 | Writing request | Platforms, exact date or story scope, objective, and any scoped, documented exceptions. For a multi-day request, handle each requested date as its own scope. For revisions, supply the current brief and identify the prior draft. |
 | Gate evidence | Weekly topic approval for the exact date, topic and research revision being drafted. Dog-story preparation requires validated identity, current status, permission and an eligible handoff. Record authorizations from the work record. |
 

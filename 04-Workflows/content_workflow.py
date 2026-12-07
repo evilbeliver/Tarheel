@@ -72,6 +72,34 @@ def required_bios_present(brief, scope, links):
     return set(scope["dog_ids"]) <= linked_dogs
 
 
+def writing_brief(brief, scope):
+    """Project only the evidence and scoped holds needed to write public copy."""
+    def fields(record, *keys):
+        return {key: record[key] for key in keys if key in record}
+
+    result = fields(brief, "work_id", "revision", "as_of", "workflow", "result")
+    result["sources"] = []
+    for source in brief["sources"]:
+        source_fields = fields(source, "id", "type", "access_scope", "source_date", "lookup_time")
+        if source.get("access_scope") == "public" and "locator" in source:
+            source_fields["locator"] = source["locator"]
+        result["sources"].append(source_fields)
+    result["public_facts"] = [fields(fact, "id", "text", "source_ids", "dog_id", "dog_ids", "verified_public_urls")
+                              for fact in brief["public_facts"]]
+    result["findings"] = [fields(finding, "scope", "held_step", "severity") for finding in brief["findings"]]
+    result["handoff"] = {"advance": "Use the verified facts within the cleared writing scope.",
+                         "human_gate": "copy_approval_after_critique", "held_work": result["findings"]}
+    if brief["workflow"] == "weekly":
+        result["weekly_days"] = [fields(row, "date", "observance", "source_ids", "objective", "proposed_angle", "eligible_for_topic_review")
+                                 for row in brief["weekly_days"] if row["date"] == scope["date"]]
+    else:
+        dog = brief["dog"]
+        result["dog"] = fields(dog, "status", "effective_date", "channel_prefix", "status_source_ids", "preparation_permission_source_ids")
+        result["dog"]["identities"] = [fields(identity, "id", "name") for identity in dog["identities"] if identity["id"] in scope["dog_ids"]]
+        result["dog"]["verified_public_links"] = [fields(link, "purpose", "url", "dog_id", "source_ids") for link in dog_links(brief, scope)]
+    return result
+
+
 def selected_scope(subject, brief):
     scope = deepcopy(subject["request"]["scope"])
     if brief["workflow"] == "weekly":
@@ -539,13 +567,9 @@ class ContentWorkflow:
             return {**packet, "source_revision": current["brief"]["revision"],
                     "eligible_humans": [actor for actor in self.roles["human"] if actor != current["actor"]]}
         if stage == "writing":
-            brief = deepcopy(current["brief"])
-            for source in brief["sources"]:
-                if source.get("access_scope") != "public":
-                    source.pop("locator", None)
             skill = {"facebook": "Facebook-Writing", "instagram": "Instagram-Writing"}[platform]
             return {**packet, "contract": "02-Agents/Writing-Agent.md", "skill": f"03-Skills/{skill}/SKILL.md",
-                    "source_brief": brief, "topic_approval": subject["topic_approval"],
+                    "source_brief": writing_brief(current["brief"], scope), "topic_approval": subject["topic_approval"],
                     "next_draft_revision": len(item["drafts"]) + 1}
         if stage in {"critique", "copy_approval", "approved"}:
             revision = item["drafts"][item["active"]]
