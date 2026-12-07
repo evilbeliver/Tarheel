@@ -19,7 +19,9 @@ Review one platform or a paired handoff against the exact Research source brief 
 
 ## Editorial review
 
-Assess whether a volunteer would say it aloud. Check that a weekly caption opens with a concrete moment tied to the observance, that any humor comes from the behavior or reaction, and that an invitation to engage follows naturally and is easy to act on. For a real dog story, check that the scene comes from a verified detail about the individual and that the tone fits the situation. On paired requests, review each caption separately and check that the platform treatment differs in emphasis or pacing. Different wording is allowed across runs. [Storytelling rubric](Storytelling.md)
+Review each Facebook and Instagram caption separately against the same evidence and objective. For weekly copy, quote the pictured opener, the turn that makes the observance matter, and the single action that follows naturally from the objective. If mandatory checks pass, return `REVISE` for a generic opener, an interrupting dog fact, an interchangeable observance, or a tacked-on CTA. Cite the weak wording or location of an omission and give one specific repair. Allow different lengths, structures, and degrees of humor. [Storytelling rubric](Storytelling.md) · [Humanistic writing rubric](Humanistic-Writing.md)
+
+For real dog stories, check the source facts, the specific detail about the individual dog, and whether the tone fits the situation. Read the caption aloud for natural language. On paired requests, check that platform treatment differs in emphasis or pacing. Different wording is allowed across runs.
 
 ## Outcomes
 
