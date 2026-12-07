@@ -1,0 +1,346 @@
+"""Checkpoint and review the Slack-driven dog story using offline records."""
+
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import sys
+
+import content_workflow as content
+import dog_story_rules as rules
+import image_workflow as image
+import publishing_workflow as publishing
+from workflow_state import WorkRecord, approval, schedule_state
+
+
+require = content.require
+RECORDS = {"dog_intake", "dog_policy", "dog_slots", "content", "media", "publishing"}
+
+
+def media_state(result, reference):
+    progress = result["stage"]
+    kind = result["kind"]
+    view = {"kind": kind, "preparation": {"status": "completed", "artifact": reference},
+            "review": {"status": "pending"}, "approval": {"status": "pending"}}
+    if progress == "held":
+        view["preparation"] = {"status": "blocked", "reason": result["reason"]}
+    elif progress == f"{kind}_held":
+        view["review"] = {"status": "failed", "reason": "Independent media review found an unresolved issue."}
+    elif progress in {f"{kind}_approval", f"{kind}_approved"}:
+        view["review"] = {"status": "passed", "artifact": reference}
+        view["approval"] = approval(result.get("approval"), reference, result["candidate_digest"])
+    return view
+
+
+def handoff_state(attempt, target, stage, reason, reference):
+    if not attempt:
+        return {"status": "blocked", "attempts": 0, "reason": reason} if stage == "blocked" else {"status": "pending", "attempts": 0}
+    intent = attempt["intent"]
+    digest = intent["operation_id"]
+    result = {"status": attempt["status"], "operation_id": digest, "attempts": attempt["attempts"],
+              "attempt_limit": publishing.MAX_ATTEMPTS, "intent": reference, "evidence": [reference],
+              "authorization": approval(intent["authorization"], reference, digest)}
+    if result["status"] == "verified":
+        event = attempt["readback"]
+        result["provider_ids"] = ([event["reply_id"]] if target == "slack"
+                                  else sorted({item["file_id"] for item in event["files"]}))
+    elif result["status"] in {"reconcile_required", "retry_exhausted"}:
+        result["reason"] = ("Reconcile the exact destination before retrying." if result["status"] == "reconcile_required"
+                            else "The handoff attempt limit was reached.")
+    return result
+
+
+class DogStoryRun:
+    def __init__(self, work, records):
+        require(records.keys() == RECORDS, "invalid dog-story evidence manifest")
+        self.work, self.records = work, records
+        self.intake = work.read(records["dog_intake"])
+        self.policy = work.read(records["dog_policy"])
+        self.slots = work.read(records["dog_slots"])
+        self.ledger = work.read(records["content"])
+        self.subject = rules.check_intake(self.intake, self.policy, self.ledger)
+        require(self.slots["work_id"] == self.intake["work_id"], "planner evidence belongs to another story")
+        publishing.aware(self.slots["as_of"])
+        self.briefs = []
+        for event in self.ledger["events"]:
+            require(event["subject"] == self.subject, "event is outside the authorized dog scope")
+            if event["kind"] == "research":
+                require(publishing.aware(event["brief"]["as_of"]) >= publishing.aware(self.intake["authorization"]["at"]),
+                        "Research predates intake authorization")
+                self.briefs.append(event["brief"])
+            elif event["kind"] == "draft":
+                brief = self.briefs[-1] if self.briefs else None
+                require(not rules.research_hold(brief, self.intake, self.policy), "draft requires verified intake, history and story classification")
+                rules.check_draft(event["draft"], brief, self.intake["story"])
+        self.workflow = content.replay(self.ledger)
+        self.brief = self.workflow.current_research(self.subject)
+        self.current = self.workflow.status()["subjects"][self.subject]
+        self.research_reason = rules.research_hold(self.brief, self.intake, self.policy)
+        self.candidates, self.originals = self.read_media_refs()
+        require(records["publishing"].keys() <= {self.subject}, "publishing record is outside the dog scope")
+        reference = records["publishing"].get(self.subject)
+        self.publishing = work.read(reference) if reference else None
+        if self.publishing is not None:
+            require(self.publishing["mode"] == "offline_mock", "dog workflow accepts only mock publishing records")
+            require(self.publishing["trusted_targets"] == self.policy["targets"], "publishing targets differ from the configured dog workflow")
+            actors = self.publishing.get("trusted_handoff", {}).get("actors", [])
+            require(set(actors) <= set(self.policy.get("handoff_actors", [self.policy["owner"]])),
+                    "handoff authority differs from the trusted dog workflow roster")
+            for key, entry in self.publishing["media"].items():
+                evidence = self.candidates.get(key, {})
+                require(entry["file"] == evidence.get("file", {}).get("path") and entry["record"] == evidence.get("review", {}).get("path")
+                        and all(self.originals.get(name, {}).get("path") == path for name, path in entry.get("originals", {}).items()),
+                        "publishing media and originals must match the checkpoint references")
+
+    def read_media_refs(self):
+        candidates, originals = {}, {}
+        for name, reference in self.records["media"].items():
+            require(rules.ID.fullmatch(name), "invalid media reference name")
+            self.work.bytes(reference)
+            if name.startswith("original."):
+                originals[name.removeprefix("original.")] = reference
+            else:
+                asset, separator, field = name.rpartition(".")
+                require(asset and separator and field in {"file", "review"}, "unexpected media reference name")
+                candidates.setdefault(asset, {})[field] = reference
+        require(all(entry.keys() == {"file", "review"} for entry in candidates.values()), "each media candidate needs bytes and review record")
+        return candidates, originals
+
+    def check_successor(self, previous):
+        require(self.intake == previous.intake and self.policy == previous.policy, "intake and trusted configuration must stay bound to the story")
+        for field in ("roles", "subjects"):
+            require(self.ledger[field] == previous.ledger[field], "Content authority or story scope changed")
+        earlier = previous.ledger["events"]
+        require(self.ledger["events"][:len(earlier)] == earlier, "Content events must be append-only")
+        if not previous.publishing or not previous.publishing["events"]:
+            return
+        require(self.publishing is not None, "preserve all recorded publishing and handoff receipts")
+        old, new = previous.publishing, self.publishing
+        require(new["events"][:len(old["events"])] == old["events"], "publishing and handoff events must be append-only")
+        require(new["as_of"] == old["as_of"], "preserve the historical publishing cutoff for attempted work")
+        for platform in {event["platform"] for event in old["events"] if event["kind"] == "mock_submit"}:
+            for key in ("submissions", "preflight", "schedule_authorizations"):
+                require(new[key][platform] == old[key][platform], "an attempted schedule requires its original authorized operation")
+            when = old["submissions"][platform]["scheduled_at"]
+            require(self.slots["slots"][platform][when] == previous.slots["slots"][platform][when],
+                    "preserve the planner evidence for the original scheduling attempt")
+        if any(event["kind"] in {"drive_intent", "slack_intent"} for event in old["events"]):
+            for key in ("trusted_handoff", "handoff"):
+                for field, value in old[key].items():
+                    if field == "files":
+                        require(all(new[key][field].get(name) == item for name, item in value.items()), "preserve previously authorized handoff files")
+                    else:
+                        require(new[key][field] == value, "preserve the authorized handoff scope")
+
+    def evaluate_media(self):
+        candidates = {}
+        originals = {name: self.work.path(reference["path"]) for name, reference in self.originals.items()}
+        for key, entry in self.candidates.items():
+            record = self.work.read(entry["review"])
+            kind = "video" if record["candidate"].get("origin") == "authentic_video" else "image"
+            request = image.build_request(self.workflow, self.subject, kind)
+            try:
+                result = image.evaluate(self.workflow, request, record, self.work.path(entry["file"]["path"]), originals)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                result = {"stage": "held", "reason": str(exc)}
+            candidates[key] = {**result, "kind": kind}
+        return candidates
+
+    def proposals(self, duplicate_holds):
+        result = {}
+        for platform in self.intake["platforms"]:
+            options = self.slots["slots"].get(platform, {})
+            result[platform] = []
+            if platform in duplicate_holds:
+                continue
+            for when in sorted(options, key=publishing.eastern):
+                if publishing.eastern(when) > publishing.aware(self.slots["as_of"]) and not rules.slot_hold(
+                        options[when], when, platform, self.intake, self.policy, self.brief):
+                    result[platform].append(when)
+        return result
+
+    def replay_publishing(self, media, duplicate_holds):
+        record = self.publishing
+        if record is None:
+            return None
+        require(record["submissions"].keys() <= self.current["items"].keys(), "submission is outside the approved platforms")
+        holds = duplicate_holds.copy()
+        for platform, wanted in record["submissions"].items():
+            if platform in holds:
+                continue
+            selected = wanted["assets"]
+            when = wanted["scheduled_at"]
+            slot = self.slots["slots"].get(platform, {}).get(when)
+            if not selected or any(asset not in media or media[asset]["stage"] not in {"image_approved", "video_approved"} for asset in selected):
+                holds[platform] = "Selected media needs an authentic, independently reviewed and approved candidate."
+            elif reason := rules.slot_hold(slot, when, platform, self.intake, self.policy, self.brief, wanted):
+                holds[platform] = reason
+            elif publishing.aware(slot["checked_at"]) > publishing.aware(record["as_of"]):
+                holds[platform] = "The availability check is later than the publishing record."
+        roles = {"dog_records"}
+        story = self.intake["story"]
+        if story in rules.WEBSITE_ROLES:
+            roles.add(rules.WEBSITE_ROLES[story])
+        requirements = {"thread": self.intake["thread"], "folders": {role: self.policy["drive_folders"].get(role) for role in sorted(roles)},
+                        "story": {"type": story, "dogs": [dog["name"] for dog in self.brief["dog"]["identities"]
+                                                          if dog["id"] in self.intake["dog_ids"]],
+                                  "summary": self.brief["public_facts"][0]["text"] if self.brief["public_facts"] else ""}}
+        return publishing.replay_mock(self.workflow, self.subject, record, self.work.root,
+                                      platform_holds=holds, handoff_requirements=requirements)
+
+    def project(self, revision, updated_at):
+        content.timestamp(updated_at)
+        require(type(revision) is int and revision > 0, "invalid state revision")
+        reference = self.records["content"]
+        scope = {"story": self.intake["story"], "dog_ids": self.intake["dog_ids"]}
+        if self.brief:
+            scope["source_revision"] = self.brief["revision"]
+            if prefix := self.brief.get("dog", {}).get("channel_prefix"):
+                scope["classification"] = prefix.casefold()
+        subject = {"scope": scope, "topic_approval": {"status": "not_applicable"},
+                   "research": {"status": "completed", "artifact": reference}, "platforms": {}, "media": {},
+                   "drive": {"status": "pending", "attempts": 0}, "slack": {"status": "pending", "attempts": 0}}
+        state = {"schema_version": "0.1", "work_id": self.intake["work_id"], "workflow": "dog_story", "mode": "offline_mock",
+                 "revision": revision, "updated_at": updated_at, "records": self.records, "subjects": {self.subject: subject}}
+        actions = []
+        review = {"work_id": state["work_id"], "mode": state["mode"], "scope": scope, "revision": revision,
+                  "next_actions": actions,
+                  "platforms": {}, "slots": {}, "drive": {"status": "pending"}, "slack": {"status": "pending"}}
+
+        def checkpoint_view():
+            review["archive_ref"] = self.work.archive_reference(state)
+            return state, review
+
+        for platform in self.intake["platforms"]:
+            item = self.current["items"][platform]
+            approved = item.get("approved_copy")
+            subject["platforms"][platform] = {
+                "writing": {"status": "completed", "artifact": reference} if item.get("current_draft") else {"status": "pending"},
+                "critique": {"status": "passed", "artifact": reference} if item["stage"] in {"copy_approval", "approved"} else {"status": "pending"},
+                "copy_approval": approval(approved["approval"], reference, approved["digest"]) if approved else {"status": "pending"},
+                "schedule": {"status": "pending", "attempts": 0},
+            }
+            review["platforms"][platform] = {"status": "pending", "content_stage": item["stage"]}
+        if self.research_reason:
+            require(not self.publishing or not self.publishing["events"], "preserve attempted work and reconcile it before clearing a new Research hold")
+            subject["research"] = {"status": "blocked", "reason": self.research_reason}
+            for item in review["platforms"].values():
+                item.update(status="blocked", reason=self.research_reason, content_stage="research_hold")
+            actions.append({"step": "research", "reason": self.research_reason, "intake_ref": self.records["dog_intake"]})
+            return checkpoint_view()
+        for platform, item in self.current["items"].items():
+            if item["stage"] != "approved":
+                actions.append({"step": item["stage"], "platform": platform, "content_ref": reference})
+        if actions:
+            require(not self.publishing or not self.publishing["events"], "preserve attempted work and reconcile it before replacing approved copy")
+            return checkpoint_view()
+        candidates = self.evaluate_media()
+        for key, result in candidates.items():
+            reference = self.records["media"][f"{key}.review"]
+            subject["media"][key] = media_state(result, reference)
+            if result["stage"] not in {"image_approved", "video_approved"}:
+                actions.append({"step": result["stage"] if result["stage"] != "held" else "resolve_media",
+                                "asset": key, "media_ref": reference})
+        if not candidates:
+            request = image.build_request(self.workflow, self.subject)
+            actions.append({"step": request["stage"] if request["stage"] != "held" else "resolve_media",
+                            "reason": request.get("reason"), "content_ref": self.records["content"]})
+        duplicate_holds = {platform: reason for platform in self.intake["platforms"]
+                           if (reason := rules.duplicate_hold(self.briefs, platform))}
+        review["slots"] = self.proposals(duplicate_holds)
+        receipt = self.records["publishing"].get(self.subject)
+        outcome = self.replay_publishing(candidates, duplicate_holds)
+        if outcome:
+            self.report_operations(outcome, subject, review, receipt)
+        elif any(result["stage"] in {"image_approved", "video_approved"} for result in candidates.values()):
+            for platform in self.intake["platforms"]:
+                reason = duplicate_holds.get(platform)
+                actions.append({"step": "resolve_duplicate" if reason else "schedule_preflight", "platform": platform,
+                                "reason": reason, "slots_ref": self.records["dog_slots"]})
+        actions.sort(key=lambda item: not item["step"].startswith("reconcile_"))
+        return checkpoint_view()
+
+    def report_operations(self, outcome, subject, review, reference):
+        actions = review["next_actions"]
+        for platform, operation in outcome["platforms"].items():
+            stage = operation["stage"]
+            subject["platforms"][platform]["schedule"] = schedule_state(operation, self.publishing, reference, publishing.MAX_ATTEMPTS)
+            review["platforms"][platform].update(publishing.platform_snapshot({platform: operation})[platform])
+            review["platforms"][platform]["evidence_ref"] = reference
+            if operation.get("reason"):
+                review["platforms"][platform]["reason"] = operation["reason"]
+            if stage not in publishing.VERIFIED:
+                step = {"blocked": "schedule_preflight", "ready": "mock_schedule", "retry_ready": "mock_schedule",
+                        "submitted_unverified": "reconcile_schedule", "retry_exhausted": "review_retry_limit"}[stage]
+                actions.append({"step": step, "platform": platform, "publishing_ref": reference})
+        handoff = outcome["handoff"]
+        for target in ("drive", "slack"):
+            stage = handoff[target]
+            attempt = handoff["attempts"][target]
+            subject[target] = handoff_state(attempt, target, stage, handoff.get("reason"), reference)
+            live_attempt = attempt and attempt["status"] in {"reconcile_required", "retry_ready", "retry_exhausted"}
+            review[target] = {"status": attempt["status"] if live_attempt else stage, "evidence_ref": reference}
+            if stage == "blocked":
+                review[target]["reason"] = handoff["reason"]
+            if live_attempt:
+                next_step = {"reconcile_required": f"reconcile_{target}", "retry_ready": f"retry_{target}",
+                             "retry_exhausted": "review_retry_limit"}[attempt["status"]]
+                next_action = {"step": next_step, "handoff": target, "publishing_ref": reference}
+                if next_step == "retry_drive":
+                    next_action["remaining_files"] = attempt["remaining_files"]
+                actions.append(next_action)
+            elif stage == "ready" and (target == "drive" or not handoff.get("refresh_required")):
+                actions.append({"step": f"authorize_{target}", "publishing_ref": reference})
+            elif stage == "blocked" and target == "drive":
+                actions.append({"step": "resolve_handoff", "publishing_ref": reference})
+        if handoff.get("refresh_required") and not handoff["attempts"]["drive"]:
+            actions.append({"step": "review_handoff_refresh", "publishing_ref": reference})
+        drive_plan = handoff.get("next_drive", handoff)
+        if drive_plan.get("plan"):
+            review["drive"].update(plan=drive_plan["plan"], operation_id=drive_plan["operation_id"])
+        if "slack_preview" in handoff and not handoff["refresh_required"]:
+            preview = handoff["slack_preview"]
+            review["slack"].update(preview=preview, operation_id=content.content_digest(preview))
+
+
+def load_run(work, checkpoint):
+    run = DogStoryRun(work, checkpoint["records"])
+    rebuilt, review = run.project(checkpoint["revision"], checkpoint["updated_at"])
+    require(rebuilt == checkpoint and work.read(review["archive_ref"]) == checkpoint, "checkpoint differs from replayed evidence")
+    return run, review
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path, help="authorized local work directory for the intake event")
+    parser.add_argument("manifest", nargs="?", help="work-relative JSON manifest to checkpoint")
+    parser.add_argument("--expect-revision", type=int)
+    args = parser.parse_args()
+    try:
+        work = WorkRecord(args.directory)
+        previous = work.load()
+        if args.manifest is None:
+            require(previous is not None and args.expect_revision is None, "inspection requires an existing checkpoint")
+            _, review = load_run(work, previous)
+        else:
+            base = previous["revision"] if previous else 0
+            manifest = json.loads(work.path(args.manifest).read_bytes())
+            if previous and previous["records"] == manifest and args.expect_revision in {base, base - 1}:
+                _, review = load_run(work, previous)
+            else:
+                require(args.expect_revision == base, f"expected current revision {base}")
+                run = DogStoryRun(work, manifest)
+                if previous:
+                    old, _ = load_run(work, previous)
+                    run.check_successor(old)
+                state, review = run.project(base + 1, datetime.now(timezone.utc).isoformat())
+                work.commit(previous, state)
+        print(json.dumps(review, ensure_ascii=False, indent=2))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+        print(f"Dog story workflow rejected: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

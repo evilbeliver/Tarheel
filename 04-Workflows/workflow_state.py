@@ -14,6 +14,34 @@ def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
 
 
+def approval(receipt, reference, digest):
+    if not receipt:
+        return {"status": "pending"}
+    return {"status": "approved", "actor": receipt["actor"], "at": receipt["at"],
+            "scope_digest": digest, "receipt": reference}
+
+
+def schedule_state(operation, record, reference, attempt_limit):
+    stage = operation["stage"]
+    status = "reconcile_required" if stage == "submitted_unverified" else stage
+    result = {"status": status, "attempts": operation["attempts"]}
+    if status in {"blocked", "reconcile_required", "retry_exhausted"}:
+        defaults = {"reconcile_required": "Check scheduled and published records for the exact operation.",
+                    "retry_exhausted": "The scheduling attempt limit was reached."}
+        result["reason"] = operation.get("reason") or operation.get("verification_issue") or defaults.get(status, "Schedule is blocked.")
+    if stage == "blocked":
+        return result
+    platform = operation["payload"]["platform"]
+    identifier = operation["operation_id"]
+    result.update(operation_id=identifier, attempt_limit=attempt_limit,
+                  authorization=approval(record["schedule_authorizations"][platform], reference, identifier))
+    if operation["attempts"]:
+        result.update(intent=reference, evidence=[reference])
+    if stage in {"scheduled_verified", "published_verified"}:
+        result["provider_ids"] = list(dict.fromkeys(operation[key] for key in ("planner_id", "post_id") if key in operation))
+    return result
+
+
 class WorkRecord:
     def __init__(self, root):
         self.root = Path(root).resolve(strict=True)

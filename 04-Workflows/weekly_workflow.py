@@ -10,7 +10,7 @@ import sys
 import content_workflow as content
 import image_workflow as image
 import publishing_workflow as publishing
-from workflow_state import WorkRecord
+from workflow_state import WorkRecord, approval, schedule_state
 
 
 require = content.require
@@ -40,13 +40,6 @@ def dates_for(intake):
     require(intake["start_date"] == start.isoformat() and intake["end_date"] == end.isoformat()
             and (end - start).days == 6, "weekly intake needs seven consecutive ISO dates")
     return [(start + timedelta(days=number)).isoformat() for number in range(7)]
-
-
-def approval(receipt, reference, digest):
-    if not receipt:
-        return {"status": "pending"}
-    return {"status": "approved", "actor": receipt["actor"], "at": receipt["at"],
-            "scope_digest": digest, "receipt": reference}
 
 
 def checked_owner_decision(receipt, actors, scope):
@@ -104,28 +97,6 @@ def verify_plan(plan, exclusions, ledger, dates, reservations):
             require(selected.get("kind") != "tarheel_topic" or event.get("topic_kind") == "tarheel_topic",
                     "a Tarheel topic requires explicit approval as a date exception")
     return screened
-
-
-def schedule_state(operation, record, reference):
-    stage = operation["stage"]
-    status = "reconcile_required" if stage == "submitted_unverified" else stage
-    result = {"status": status, "attempts": operation["attempts"]}
-    if status in {"blocked", "reconcile_required", "retry_exhausted"}:
-        result["reason"] = operation.get("reason") or operation.get("verification_issue") or {
-            "reconcile_required": "Check scheduled and published records for the exact operation.",
-            "retry_exhausted": "The scheduling attempt limit was reached.",
-        }.get(status, "Schedule is blocked.")
-    if stage == "blocked":
-        return result
-    platform = operation["payload"]["platform"]
-    identifier = operation["operation_id"]
-    result.update(operation_id=identifier, attempt_limit=publishing.MAX_ATTEMPTS,
-                  authorization=approval(record["schedule_authorizations"][platform], reference, identifier))
-    if operation["attempts"]:
-        result.update(intent=reference, evidence=[reference])
-    if stage == "scheduled_verified":
-        result["provider_ids"] = [operation["planner_id"]]
-    return result
 
 
 class WeeklyRun:
@@ -341,7 +312,7 @@ class WeeklyRun:
         for platform, operation in operations.items():
             stage = operation["stage"]
             ref = self.records["publishing"][day]
-            schedule = schedule_state(operation, self.publishing_records[day], ref)
+            schedule = schedule_state(operation, self.publishing_records[day], ref, publishing.MAX_ATTEMPTS)
             subject["platforms"][platform] = {"schedule": schedule}
             result = {"status": stage}
             row["platforms"][platform] = result

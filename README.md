@@ -34,7 +34,7 @@ If you request a material change after approval, review the affected revision ag
 
 ## What is available today
 
-The repository contains the agents' instructions, writing and image skills, review criteria, and local runners for saved content and media records. The publishing runner validates preflight and replays mocked results. Phase 08 adds a [proposed saved-state and recovery design](04-Workflows/Shared/Orchestration.md) so an operator can resume from the work record in a fresh session.
+The repository contains the agents' instructions, writing and image skills, review criteria, and local runners for saved content and media records. The weekly and dog-story coordinators save evidence and show the next approval or recovery step when an operator reopens a work record. The publishing runner checks readiness and replays simulated scheduling and handoff results.
 
 Use Tarheel's existing authorized process for live publishing. The local runners help check and replay the records that an operator supplies. Live rollout depends on verified media and disclosure controls, exact Drive destinations, and authorization for the specific posting or handoff.
 
@@ -47,7 +47,9 @@ From the repository root, use Python 3.9 or newer and a saved work record or an 
 | Check Research, Writing, Critique, and copy approval | [Content Workflow](04-Workflows/Content-Workflow.md) |
 | Check the image handoff, candidate, and media approval | [Image Workflow](04-Workflows/Image-Workflow.md) |
 | Validate an offline publishing record or replay mock receipts | [Publishing Workflow](04-Workflows/Publishing-Workflow.md) |
-| Review proposed restart and recovery behavior | [Orchestration design](04-Workflows/Shared/Orchestration.md) |
+| Review a weekly holiday plan or resume a saved week | [7-Day Tarheel Post Workflow](04-Workflows/7-Day-Posts/WORKFLOW.md) |
+| Review or resume a Slack-driven dog story | [Dog Story Workflow](04-Workflows/Dog-Stories/WORKFLOW.md) |
+| Review the restart and recovery design | [Orchestration design](04-Workflows/Shared/Orchestration.md) |
 
 This command shows the current status of a saved copy record.
 

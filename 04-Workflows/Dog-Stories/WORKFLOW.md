@@ -1,0 +1,53 @@
+# Dog Story Workflow
+
+v0.1 · Design approved by David Cristinzio on December 6, 2026 · Offline checkpoint and review
+
+Turn an authorized Slack story into verified Facebook and Instagram results, a Drive record, and a reply in the originating Slack thread. Reuse the [Research Agent](../../02-Agents/Research-Agent.md), [Content Workflow](../Content-Workflow.md), [Image Workflow](../Image-Workflow.md), [Publishing Workflow](../Publishing-Workflow.md), and [shared state contract](../Shared/State-Management.md). The [Foundation operating rules](../../01-Foundation/Social-Media-Rules.md) and [approval rules](../../01-Foundation/Approval-Rules.md) govern each action.
+
+## Intake and execution
+
+| Step | Action and evidence |
+|---|---|
+| 1. Open one work record | Accept a direct owner request with a Slack source, or a qualifying request that explicitly tags David Cristinzio in authorized monitored intake. Record the intake authorization, stable Slack channel ID and parent timestamp, source permalink, requested story, and intended platforms. Repeated delivery of the same intake event reopens the existing record. A later authorized update stays in its originating thread. |
+| 2. Research the dog and history | Read the actual parent and replies, search only the relevant authorized history for the same dog, and cross-check the adopted, alumni, happy-tail, or Rainbow Bridge sources as appropriate. Bind facts and media permissions to stable dog IDs. Record dates, revisions, who supplied each fact, and what remains unresolved. Keep private material in restricted evidence. |
+| 3. Classify and check for duplicates | Treat the channel prefix as a clue and verify it against current status, outcome, permissions and dated history. Hold unknown or conflicting classifications. Check scheduled and published records for each intended platform. A duplicate match or incomplete evidence holds that platform until resolved. A new general preflight assertion cannot clear a recorded match. |
+| 4. Write and critique | Draft distinct Facebook and Instagram captions from verified public-safe facts. Independently check dog identity, chronology, status, privacy, appropriate CTA, and platform requirements. Use bounded revisions and record specific findings. Obtain written human approval for each exact passing draft. |
+| 5. Prepare and approve authentic media | Use authorized photos or supplied video of the actual dog. Prefer a collage when distinct, usable photos strengthen the story. Preserve originals, keep dogs' full heads visible, and place the TWR mark unobtrusively on stills as specified in the [Image Rules](../../01-Foundation/Image-Rules.md). Review a supplied video separately for identity, permission, visible content and audio privacy. Independently review and obtain human approval for every selected image or clip. |
+| 6. Propose slots and authorize scheduling | Apply the priority table below in Eastern time. Check the actual planner for collisions, existing campaigns and protected weekly posts. Show the exact slot, accounts, caption and media revisions, format and disclosure in the scheduling authorization. Obtain explicit approval for that exact operation before any live submission. |
+| 7. Schedule and verify | Use Tarheel's established Metricool media handoff. Persist intent per platform before submission. Independently verify each result against actual planner records, including date, time, identifiers, media, and applicable disclosure. Track publication separately when supported by post-level evidence. Preserve the verified platform when the other platform needs reconciliation. |
+| 8. Verify Drive handoff | Use the [approved destination rules](#drive-and-slack). Obtain authorization for the exact file-to-folder manifest. Verify file IDs, the expected files and links in their actual folders, and intended recipient access. |
+| 9. Verify Slack handoff | Obtain separate authorization for the exact reply. Send it as a reply to the parent bound at intake and validated by Research. Include story and media summary, actual Eastern schedule, individual platform statuses, and accessible Drive links. Verify the reply ID, parent and content. Label any authorized partial handoff explicitly. |
+
+## Classification and scheduling
+
+All times use `America/New_York`. Compare competing eligible work before proposing the 3:30 PM slot. Preserve any already approved or scheduled operation and escalate unresolved conflicts. Review current status and duplicates again for a later slot or week. A slot suggestion never authorizes publication.
+
+| Class | Evidence and default behavior | Slot preference |
+|---|---|---|
+| `2a` unsigned release | Hold posting until the release and classification are verified. | None |
+| `2` release, transport, or foster update | Confirm release and current state. Use a foster CTA only when supported. | First priority at 3:30 PM, then 6:30 PM for foster overflow |
+| `3` adoption-ready | Verify current availability and the public dog-specific full-bio or adoption link for every featured adoptable dog. | Second priority at 3:30 PM, then 6:30 PM |
+| `4` medical or hospice | Use verified updates and appropriate tone. Preserve uncertainty and review privacy before drafting. | 6:30 PM |
+| `5` adopted, including foster fail | Confirm the completed outcome and celebrate it. No adoption CTA. A foster fail still needs evidence that the foster adopted the dog. | Open 6:30 PM, with reviewed rollover if needed |
+| `6` courtesy | Confirm permission and current courtesy status. A repeat needs verified history and defined repost authorization. | Evening |
+| `7` and unrecognized classifications | Hold pending confirmed policy or classification. A slot exception cannot substitute for class eligibility. | None |
+| Alumni | Verify the update with alumni history, prefix the public name with `Alum`, and omit the adoption CTA. | Evening |
+| Rainbow Bridge | Verify the remembrance and permission from the relevant source. Keep personal and medical details within the authorized scope. | 6:30 PM |
+| Exceptional overflow | Record the owner-approved reason, exact date and time, and operation scope. | 12:30 PM when appropriate and approved |
+
+Keep automatic courtesy reposts and the one-time `3` → `5` intake trigger inactive pending their Foundation confirmations. Test the transition with repeated and out-of-order events before considering activation. Queueing alone supplies no copy, media, scheduling, or handoff approval.
+
+## Drive and Slack
+
+- Use the verified dog-story Drive folder for approved assets and the work record. Route adopted and foster-fail captions and still graphics to Website Happy Tails, alumni captions and still graphics to Website-Alum, and Rainbow Bridge captions and still graphics to Website Rainbow Bridge. Route by the verified story and handle any additional destination by explicit authorization. Keep internal source history, operational records and supplied clips in their authorized locations.
+- Bind the Slack target to both the verified intake parent and the current Research evidence. A configured target that differs from the source requires correction before handoff. Record accessible Drive link readbacks before preparing a Slack reply.
+- If a call fails or times out, reconcile the original intent in the affected provider first. Check both scheduled and published records before retrying a missing schedule. For Drive, verify the exact file and folder. For Slack, check the exact parent and reply content. Preserve approved artifacts and all verified receipts. A partial handoff needs separate, scoped authorization, with verified results and unresolved items shown individually.
+
+## Records and rollout
+
+The [offline coordinator](../dog_story_workflow.py) accepts a local intake record and saved Content, Image and Publishing evidence. The intake binds the exact parent and authorization to dog IDs and an intake event. Each state checkpoint records the active classification, Research revision, exact approvals, attempts and readbacks. Review the next action, scope and holds separately for Facebook, Instagram, Drive and Slack. Use the [local record format](Local-Records.md) to start or reload a checkpoint.
+
+1. Review the offline coordinator and [acceptance coverage](Acceptance.md) before establishing the implementation baseline.
+2. Confirm the live connector configuration and the established media handoff. Run a scoped read-only source and destination validation before seeking separate authorization for a live pilot, one exact payload or handoff at a time.
+
+Live configuration still needs the actual dog-story source and parent, trusted actor IDs, exact Drive folder IDs and intended recipient access, and evidence of the established Metricool media upload and format/disclosure verification for the intended accounts. The earlier read-only checks established connector reachability. [Phase 07 capability evidence](../Publishing-Workflow-Design.md)

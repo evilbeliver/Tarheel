@@ -1,0 +1,166 @@
+"""Intake, classification and schedule rules for the offline dog workflow."""
+
+from datetime import date, time
+import re
+from urllib.parse import urlsplit
+
+import content_workflow as content
+import publishing_workflow as publishing
+
+
+require = content.require
+CLASSES = {
+    "2": {"release": {"released"}, "transport": {"released", "transport"},
+          "foster_update": {"in_foster"}, "progress_update": {"released", "transport", "in_foster"}},
+    "3": {"adoption": {"adoption_ready"}},
+    "4": {"medical_update": {"in_care", "medical", "hospice"}, "hospice": {"hospice"},
+          "progress_update": {"in_care", "medical", "hospice"}},
+    "5": {"adopted": {"adopted"}, "foster_fail": {"adopted"}},
+    "6": {"courtesy": {"courtesy"}},
+    "alumni": {"alumni": {"alumni", "adopted"}},
+    "rainbow bridge": {"rainbow_bridge": {"deceased"}},
+}
+WEBSITE_ROLES = {"adopted": "website_happy_tails", "foster_fail": "website_happy_tails",
+                 "alumni": "website_alum", "rainbow_bridge": "website_rainbow_bridge"}
+ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+SLACK_TS = re.compile(r"[0-9]+\.[0-9]+")
+
+
+def check_intake(intake, policy, ledger):
+    require(intake["mode"] == "offline_mock" and ledger["workflow"] == "dog_story", "dog workflow accepts offline dog-story records only")
+    require(ID.fullmatch(intake["event_id"]) and ID.fullmatch(intake["work_id"]) and intake["work_id"] == ledger["work_id"]
+            and intake["workspace_id"] == policy["workspace_id"], "wrong dog work ID or Slack workspace")
+    require(len(ledger["subjects"]) == 1, "a dog record requires one Content subject")
+    subject = ledger["subjects"][0]
+    require(ID.fullmatch(subject["id"]) and subject["scope"]["story"] == intake["story"]
+            and sorted(subject["scope"]["dog_ids"]) == sorted(intake["dog_ids"])
+            and len(set(intake["dog_ids"])) == len(intake["dog_ids"]) and all(map(ID.fullmatch, intake["dog_ids"]))
+            and sorted(subject["platforms"]) == sorted(intake["platforms"]), "Content scope differs from intake")
+    thread = intake["thread"]
+    require(thread.keys() == {"channel_id", "parent_ts"} and ID.fullmatch(thread["channel_id"])
+            and SLACK_TS.fullmatch(thread["parent_ts"]) and thread["channel_id"] in policy["source_channels"],
+            "unverified or unauthorized Slack source parent")
+    permalink = urlsplit(intake["permalink"])
+    require(permalink.scheme == "https" and permalink.netloc == policy["slack_host"]
+            and permalink.path == f"/archives/{thread['channel_id']}/p{thread['parent_ts'].replace('.', '')}"
+            and not permalink.fragment, "intake permalink differs from the verified Slack parent")
+    auth = intake["authorization"]
+    content.valid_receipt(auth)
+    require(policy["owner"] in ledger["roles"]["human"] and auth["event_id"] == intake["event_id"]
+            and auth.get("purpose") == "prepare_story", "intake lacks trusted authorization for this event")
+    if auth["kind"] == "owner_request":
+        require(auth["actor"] == policy["owner"], "direct intake requires the configured owner")
+    elif auth["kind"] == "slack_tag":
+        require(thread["channel_id"] in policy["monitored_channels"] and auth["actor"] in policy["requesters"]
+                and policy["owner"] in auth["explicit_mentions"] and SLACK_TS.fullmatch(auth["message_ts"]),
+                "monitored intake requires an explicit owner tag from an authorized requester")
+    else:
+        raise content.WorkflowError("unattended status transitions and courtesy reposts are disabled")
+    request = subject["research_inputs"]["request"]
+    require(request["source_ref"] == intake["permalink"] and request["intake_authorization"] == auth["evidence_id"],
+            "Content source or authorization differs from verified intake")
+    return subject["id"]
+
+
+def research_hold(brief, intake, policy):
+    if not brief:
+        return "Research the originating Slack thread and relevant dog history."
+    if brief["result"] == "blocked":
+        return "Research has an unresolved source, permission or status hold."
+    review = brief.get("slack_evidence", {})
+    if review.get("workspace_id") != intake["workspace_id"] or review.get("thread") != intake["thread"]:
+        return "Research did not verify the originating Slack parent."
+    sources = {source["id"]: source for source in brief["sources"]}
+    parent = sources.get(review.get("parent_source_id"), {})
+    if parent.get("type") != "slack_thread" or parent.get("locator") != intake["permalink"]:
+        return "The parent permalink lacks matching Research evidence."
+    if review.get("replies_checked") is not True or review.get("history_checked") is not True:
+        return "Check the parent replies and relevant dog history."
+    for source_id in review.get("history_source_ids", []) + review.get("reply_source_ids", []):
+        source = sources.get(source_id, {})
+        if source.get("channel_id") not in policy["source_channels"]:
+            return "Research includes a reply or history source outside the authorized channels."
+    dog = brief["dog"]
+    prefix = dog["channel_prefix"].casefold()
+    if prefix == "2a":
+        return "The unsigned release blocks posting."
+    if prefix not in CLASSES:
+        return "The channel classification has no enabled posting policy."
+    if intake["story"] == "courtesy" and review.get("is_repost") is not False:
+        return "Confirm this is the first courtesy post. Automated courtesy repeats are disabled."
+    statuses = CLASSES[prefix].get(intake["story"], set())
+    per_dog = review.get("status_by_dog", {})
+    if per_dog.keys() != set(intake["dog_ids"]) or dog["status"] not in statuses:
+        return "The verified dog status conflicts with the requested story."
+    for dog_id, evidence in per_dog.items():
+        if evidence.get("status") not in statuses or evidence.get("source_id") not in dog["status_source_ids"]:
+            return f"Current status evidence is missing for {dog_id}."
+        if intake["story"] == "foster_fail" and evidence.get("adopted_by_foster") is not True:
+            return "The foster's adoption is unconfirmed."
+        if intake["story"] in {"courtesy", "rainbow_bridge"} and evidence.get("story_permission") is not True:
+            return "Specific permission for this story is unconfirmed."
+    if (not set(intake["dog_ids"]) <= {item["id"] for item in dog["identities"]}
+            or not dog.get("status_source_ids") or not dog.get("preparation_permission_source_ids")
+            or not dog.get("effective_date") or date.fromisoformat(dog["effective_date"]) > publishing.aware(brief["as_of"]).astimezone(publishing.EASTERN).date()):
+        return "Research has not cleared the dogs, permissions or required adoption links."
+    scope = {"dog_ids": intake["dog_ids"]}
+    if prefix == "3":
+        urls = content.adoption_links(brief, scope)
+        pages = {(parsed.netloc.casefold(), parsed.path.rstrip("/"), parsed.query)
+                 for url in urls if (parsed := urlsplit(url)).path.rstrip("/") and parsed.netloc}
+        if len(pages) < len(intake["dog_ids"]) or not content.required_bios_present(brief, scope, urls):
+            return "Verify a distinct public full-bio or adoption page for every featured dog."
+    return None
+
+
+def check_draft(draft, brief, story):
+    if story in {"adopted", "foster_fail", "alumni"}:
+        action = draft["cta"]["action"].casefold()
+        require(not action.startswith("adopt") and not content.adoption_links(brief, draft["scope"]).intersection(content.clean_links(draft["caption"])),
+                "adopted and alumni stories cannot carry an adoption CTA or adoption link")
+    if story == "alumni":
+        require(all(f"Alum {dog['name']}" in draft["caption"] for dog in brief["dog"]["identities"]
+                    if dog["id"] in draft["scope"]["dog_ids"]), "alumni captions require the Alum name prefix")
+
+
+def duplicate_hold(briefs, platform):
+    current = briefs[-1].get("duplicate_review", {}).get(platform, {})
+    if current.get("result") == "match":
+        return "Research found a duplicate on this platform."
+    if (current.get("result"), current.get("scheduled_checked"), current.get("published_checked")) != ("clear", True, True) or not current.get("record_refs"):
+        return "Verify both scheduled and published histories for this platform."
+    prior_match = next((brief for brief in reversed(briefs[:-1]) if brief.get("duplicate_review", {}).get(platform, {}).get("result") == "match"), None)
+    if prior_match:
+        for brief in briefs[briefs.index(prior_match) + 1:]:
+            resolved = brief.get("duplicate_review", {}).get(platform, {}).get("resolved_match", {})
+            if resolved.get("source_revision") == prior_match["revision"] and resolved.get("evidence_id") and resolved.get("still_present") is False:
+                return None
+        return "Reconcile the previous duplicate match with scoped evidence."
+    return None
+
+
+def slot_hold(slot, when, platform, intake, policy, brief, wanted=None):
+    if not slot or not slot.get("evidence_id") or slot.get("planner_checked") is not True or slot.get("clear") is not True:
+        return "Planner evidence for this slot and platform is missing or shows a conflict."
+    if publishing.aware(slot["checked_at"]) < publishing.aware(brief["as_of"]):
+        return "Slot evidence predates the current Research revision."
+    prefix = brief["dog"]["channel_prefix"].casefold()
+    local = publishing.eastern(when)
+    if local.time() == time(15, 30) and prefix in {"2", "3"}:
+        priority = {"2": 1, "3": 2}
+        if any(other["work_id"] != intake["work_id"] and other.get("eligible") is True
+               and priority.get(other["class"], 3) <= priority[prefix] for other in slot.get("competing", [])):
+            return "A competing dog story has equal or higher 3:30 PM priority."
+    try:
+        publishing.slot_basis(brief, {}, local, "dog_story")
+    except content.WorkflowError:
+        exception = slot.get("overflow_authorization", {})
+        if not (local.time() == time(12, 30) and exception.get("actor") == policy["owner"]
+                and exception.get("decision") == "approved" and exception.get("scope") == {
+                    "work_id": intake["work_id"], "platform": platform, "scheduled_at": when}
+                and exception.get("reason") and exception.get("evidence_id")):
+            return "The requested time needs a scoped owner-approved overflow exception."
+        content.valid_receipt(exception)
+        if wanted is not None and wanted.get("slot_exception") != {"at": when, "evidence_id": exception["evidence_id"]}:
+            return "The publishing request does not identify the authorized overflow exception."
+    return None
