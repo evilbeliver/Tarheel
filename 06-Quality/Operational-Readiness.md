@@ -1,8 +1,8 @@
-# Phase 11 operational readiness
+# Operational readiness
 
-December 6, 2026 · Offline readiness candidate · Baseline `570113e` with two readiness fixes
+Version 1.0 · Release baseline set by David Cristinzio on December 8, 2026
 
-The weekly and dog-story coordinators passed their regression and recovery checks. The offline candidate is ready for operator acceptance. Live scheduling and handoffs remain pending verification of the established Metricool method, the applicable Drive destinations and Slack parent, and authorization for the exact actions. Phase 11 acceptance and any v1.0 release decision remain with the owner.
+This report retains the December 6 Phase 11 rehearsal results from baseline `570113e` with two readiness fixes. Apply the current workflow checks to each live action, including the authorized Metricool operation, the applicable Drive destinations and reviewer access, and the exact Slack parent and reply.
 
 ## Regression and operational evidence
 
@@ -28,16 +28,16 @@ python3 -B 06-Quality/Test-Cases/Operational-Readiness/verify.py
 
 ## Integration readback
 
-| Integration | Verified read-only | Pending for a live pilot |
+| Integration | Verified during the December 6 read-only checks | Evidence to confirm for each live item |
 |---|---|---|
 | Metricool | The Tarheel brand returned Facebook and Instagram accounts and the Eastern timezone. Two reads of the same planner window returned the same six entries, including `PENDING` and `PUBLISHED` for both networks. Separate historical queries returned dated post IDs for both platforms. The sampled Instagram data exposed an AI disclosure field, while the Facebook disclosure setting remained unverified. | Confirm the established media upload path, supported format, and actual per-platform disclosure and payload readback for the approved item. Use each provider's returned state and independent publication history. |
 | Google Drive | `TWR Shared`, `Daily Social Media Posts`, and `Social Media Tracking` were visible. Metadata searches did not identify the exact website handoff folders. | Confirm the applicable dog-story and website folder IDs, intended recipient access, and the approved file manifest before any handoff. |
 | Slack | The Tarheel workspace and the adoption, alumni, and happy-tail channel metadata were reachable. Search found `#rainbow-bridge` and `#website-rainbow-bridge` as candidates. The exact `#rainbow-bridge-updates` name from the Foundation was not returned. | Verify the exact source channel and parent for the selected story. Confirm the intended memorial source before a Rainbow Bridge pilot. |
 
-## Operator acceptance and recovery
+## Operating and recovery checks
 
-1. Accept the offline baseline and select one candidate for a supervised real-source rehearsal. Review the source, caption, media and intended destinations using the existing workflow gates.
-2. Verify live destinations and readback on the actual item, then authorize the exact schedule and any Drive or Slack handoffs separately. Review the resulting receipts for each platform before accepting broader live use.
+1. Review the source, caption, media and intended destinations using the existing workflow gates.
+2. Verify live destinations and obtain separate authorization for the exact schedule and any Drive or Slack handoffs. Verify the resulting receipts for each platform and each handoff.
 3. Keep each authorized backup outside the live work directory. Include the latest `state.json`, the matching archived checkpoint, referenced inputs, evidence files, approval records, and original and approved media bytes. Keep restricted records in authorized storage. For recovery, restore to a separate directory and inspect it through the corresponding coordinator. Compare the revision, receipts, and pending actions before resuming. Reconcile any uncertain external operation before retry.
 
 The restore drills used the committed repository and synthetic work records. Production work-record backup and live posting remain outside the evidence from these drills.

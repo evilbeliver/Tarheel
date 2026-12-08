@@ -1,77 +1,105 @@
 # Tarheel-AI
 
-Tarheel-AI helps [Tarheel Weimaraner Rescue](https://www.tarheelweimrescue.org/) prepare Facebook and Instagram posts about dogs, fostering, adoption, fundraising, and rescue life. It gives volunteers a repeatable way to turn verified information into drafts and gives reviewers a clear record of which words and images they approved.
+**Version 1.0 · December 8, 2026**
 
-The workflow is designed to save time on research, writing, and follow-up. It keeps the dog's story tied to the source, identifies missing facts or permissions before they cause problems, and helps recover from a partial scheduling failure without recreating approved work or duplicating a successful post.
+Tarheel-AI helps [Tarheel Weimaraner Rescue](https://www.tarheelweimrescue.org/) prepare, approve, schedule, and verify Facebook and Instagram posts. It supports a seven-day content plan and individual dog stories. Each work record ties the exact captions, media, approvals, and publishing receipts to the original request so an operator can resume where the work stopped.
 
 ## Request a post
 
-Share the request with the authorized Tarheel operator and include the source information they need. Volunteers can request and review content without running the scripts.
+Share the request with an authorized Tarheel operator. Volunteers can request and review posts directly with the operator.
 
-| What you need | What to include |
-|---|---|
-| **A week of posts** | The seven-day date range in Eastern time, any campaign or date to leave open, and the goal if you have one. The approved weekly slot is **9:30 AM Eastern**. |
-| **A dog story or update** | The original Slack thread link, the dog's name, the type of update, and any newer source that confirms current status. Point to authentic photos or a supplied clip and note any permission or privacy limits. |
+| Request | What to provide | What comes back for review |
+|---|---|---|
+| **Seven-day plan** | Inclusive dates in Eastern time, any campaign dates to reserve, and the objective if you have one. | Seven date rows with proposed topics, holds, or reservations. After topic approval, review separate Facebook and Instagram captions and one square image per approved date. The standard scheduling slot is **9:30 AM Eastern**. |
+| **Dog story or update** | The original Slack thread, the dog's name, the kind of update, and any newer source confirming status. Point to authentic photos or a supplied clip and identify any use restrictions. | Separate Facebook and Instagram captions and an authentic photo, collage, or supplied clip. An authorized handoff links to the approved captions and media in the original Slack thread. |
 
-**Weekly request example**
+> Please prepare seven days of posts for [date range]. Leave [date] open for our campaign and bring the topics back for approval.
 
-> Please prepare seven days of Facebook and Instagram posts for [date range]. Leave [date] open for our campaign. Bring the topics back for approval before drafting.
+> Please prepare a foster update for [dog] using [Slack thread link]. The latest update and photos approved for use are in the thread. Bring the drafts back for review.
 
-**Dog-story request example**
+Keep private details in the authorized source thread or work record. Adoption-ready captions need a verified link to the dog's specific full bio or adoption page. [Weekly workflow](04-Workflows/7-Day-Posts/WORKFLOW.md) · [Dog-story workflow](04-Workflows/Dog-Stories/WORKFLOW.md)
 
-> Please prepare a foster update for [dog] using [Slack thread link]. The latest update is in that thread, along with photos permitted for this story. Bring the drafts back for review.
+## Architecture
 
-Keep private details in the authorized source thread or work record. Use verified public links in captions. Adoption-ready posts need a verified link to that dog's specific full bio or adoption page.
+```mermaid
+flowchart TD
+    Weekly["Seven-day request"] --> Topics["Weekly research and human topic approval"]
+    Dog["Dog story request and original Slack thread"] --> Source["Verify dog, source, status and permissions"]
+    Topics --> Draft
+    Source --> Draft
 
-## Review, approve, and verify
+    subgraph Prep["Content, Image and Publishing workflows"]
+        Draft["Draft Facebook and Instagram captions"] --> Critique["Independent critique and human copy approval"]
+        Critique --> Media["Prepare weekly art or authentic dog media"]
+        Media --> Review["Independent media review and human approval"]
+        Review --> Schedule["Preflight and exact scheduling authorization"]
+    end
 
-1. **Confirm the facts.** Review weekly dates and proposed topics before drafting. For a dog story, confirm identity, current status, and permission to use the material.
-2. **Review the copy.** Facebook and Instagram get separate captions. An independent critique checks the facts, tone, and platform requirements. An authorized person reviews and approves the exact caption revisions.
-3. **Review the media.** Media follows copy approval. Weekly posts use one square graphic per approved date. Dog stories use authentic photos or an authorized supplied video. Prefer a collage when several distinct photos work well together, or use one strong photo. Keep every dog's full head visible in stills and place the TWR logo where it stays legible and secondary. After image review, approve the exact final image or clip separately.
-4. **Authorize the schedule.** Confirm the exact platforms, time, captions, and media. Use Tarheel's established Metricool upload and scheduling handoff. Verify Facebook and Instagram separately. A verified schedule means the post is queued. Check the published records to confirm it went live. Dog stories also use verified Drive links and a reply in the originating Slack thread when the handoff is authorized.
+    Rules["Foundation rules, role guides, skills and evaluators"] -. guide .-> Prep
 
-If you request a material change after approval, review the affected revision again. When one platform fails, verify its actual state before retrying and keep the other platform's success. See the [approval rules](01-Foundation/Approval-Rules.md).
+    subgraph Live["Authorized operator and connected tools"]
+        Metricool["Schedule through Metricool"] --> Verify["Verify Facebook and Instagram independently"]
+        Verify -->|Dog story and Drive authorization| Drive["Google Drive story record and approved media"]
+        Drive -->|Verified access and Slack authorization| Slack["One two-link reply in the original Slack thread"]
+    end
 
-## What is available today
-
-The repository contains the agents' instructions, writing and image skills, review criteria, and local runners for saved content and media records. The weekly and dog-story coordinators save evidence and show the next approval or recovery step when an operator reopens a work record. The publishing runner checks readiness and replays simulated scheduling and handoff results.
-
-David Cristinzio accepted the Phase 10 Dog Story Workflow v0.1 offline baseline on December 6, 2026. It covers Slack intake evidence, review and approval, saved-state recovery, and simulated Metricool, Drive, and Slack operations. [Dog Story Workflow](04-Workflows/Dog-Stories/WORKFLOW.md) · [Acceptance record](04-Workflows/Dog-Stories/Acceptance.md)
-
-Phase 11 documents the offline readiness results, backup restore drills, and remaining live pilot checks. [Operational readiness report](06-Quality/Operational-Readiness.md)
-
-Use Tarheel's existing authorized process for live publishing. The local runners help check and replay the records that an operator supplies. Live rollout depends on verified media and disclosure controls, exact Drive destinations, and authorization for the specific posting or handoff.
-
-## For workflow operators
-
-From the repository root, use Python 3.9 or newer and a saved work record or an approved local test fixture. These commands check the supplied records and print their status or next handoff.
-
-| Task | Open |
-|---|---|
-| Check Research, Writing, Critique, and copy approval | [Content Workflow](04-Workflows/Content-Workflow.md) |
-| Check the image handoff, candidate, and media approval | [Image Workflow](04-Workflows/Image-Workflow.md) |
-| Validate an offline publishing record or replay mock receipts | [Publishing Workflow](04-Workflows/Publishing-Workflow.md) |
-| Review a weekly holiday plan or resume a saved week | [7-Day Tarheel Post Workflow](04-Workflows/7-Day-Posts/WORKFLOW.md) |
-| Review or resume a Slack-driven dog story | [Dog Story Workflow](04-Workflows/Dog-Stories/WORKFLOW.md) |
-| Review the restart and recovery design | [Orchestration design](04-Workflows/Shared/Orchestration.md) |
-
-This command shows the current status of a saved copy record.
-
-```sh
-python3 -B 04-Workflows/content_workflow.py path/to/content-record.json
+    Schedule --> Metricool
+    Checkpoint[("Local work record and archived checkpoints")]
+    Critique -. copy and approval evidence .-> Checkpoint
+    Schedule -. media and scheduling evidence .-> Checkpoint
+    Verify -. platform receipts .-> Checkpoint
+    Drive -. file and access evidence .-> Checkpoint
+    Slack -. thread readback and permalink .-> Checkpoint
+    Checkpoint --> Resume["Weekly and dog-story coordinators replay records and report next actions"]
 ```
 
-Keep credentials, private rescue records, and unapproved media in authorized storage. Local test inputs, runners, and results are [ignored by Git](.gitignore). Use a saved local fixture or an authorized work record if you are working from a fresh checkout.
+The role guides define who prepares and reviews each artifact. The Python coordinators validate supplied evidence, save local checkpoints, and report the next eligible step. Their `offline_mock` mode replays simulated receipts. Authorized operators use the connected Slack, Metricool, and Google Drive tools for real actions and verify the results in those services. [Orchestration](04-Workflows/Shared/Orchestration.md) · [State and evidence](04-Workflows/Shared/State-Management.md)
 
-## Project rules and library
+## Approve, schedule, and verify
 
-Before operating a workflow, start with the [master agent instructions](AGENTS.md), then read the four Foundation files in order. They are the source of truth for Tarheel's workflow rules.
+1. **Confirm the scope.** For a weekly run, approve each proposed topic before drafting. For a dog story, verify the dog's identity, current status, source, and media permissions.
+2. **Approve the copy.** An independent critique checks each caption for accuracy, voice, and platform requirements. An authorized human approves the exact passing revisions.
+3. **Approve the media.** Weekly posts use one square image per approved date. Dog stories use authorized, authentic media. Apply the supplied Tarheel logo to stills and keep each dog's full head visible. Review and approve the exact image or clip separately from the captions.
+4. **Authorize and verify scheduling.** Check the brand, accounts, Eastern slot, duplicates, approved copy and media, and platform disclosure settings. Authorize the exact operations, then use the established Metricool method. Verify Facebook and Instagram separately, and check publication history for evidence that a scheduled post went live.
+5. **Complete dog-story handoffs.** Obtain separate Drive and Slack authorization. Verify that reviewers can open the Drive story record and approved media. The story record holds full captions, Eastern schedule details, planner links, and platform status. Send one reply with the two labeled links in the original Slack thread with broadcast disabled. Read back exactly one matching reply and record its permalink.
 
-1. [Brand Voice](01-Foundation/Brand-Voice.md)
-2. [Social Media Rules](01-Foundation/Social-Media-Rules.md)
-3. [Image Rules](01-Foundation/Image-Rules.md)
-4. [Approval Rules](01-Foundation/Approval-Rules.md)
+After a timeout or interruption, check for the original operation in the affected service before retrying. Keep verified results and prior approvals, and reopen only approvals affected by an actual change. [Approval gates](04-Workflows/Shared/Approval-Gates.md) · [Failure recovery](04-Workflows/Shared/Failure-Recovery.md) · [Slack handoff](01-Foundation/Social-Media-Rules.md#slack-review-handoff)
 
-Reusable [agents](02-Agents/) define responsibilities. [Skills](03-Skills/) give practical instructions for preparing and reviewing posts. [Evaluators](06-Quality/Evaluators/) define the checks, and the [Tarheel logo](05-Knowledge/Brand/TWR_2.png) is the supplied artwork for approved image layouts.
+## Run or resume a local work record
 
-The approved Foundation dates to December 6, 2026. Use Git to record approved changes with their reason, reviewer, and regression evidence. Keep approved examples separate from the rules.
+Use Python 3.9 or newer on macOS or Linux. From the repository root, assemble a manifest and its digest-bound evidence in an authorized work directory. The record guides list the required JSON files and fields. New weekly intake files use `schema_version: "1.0"`. [Weekly records](04-Workflows/7-Day-Posts/Local-Records.md) · [Dog-story records](04-Workflows/Dog-Stories/Local-Records.md)
+
+Create the first checkpoint with the command for your workflow.
+
+```sh
+python3 -B 04-Workflows/weekly_workflow.py /path/to/week manifest-1.json --expect-revision 0
+python3 -B 04-Workflows/dog_story_workflow.py /path/to/story manifest-1.json --expect-revision 0
+```
+
+To review or resume, run the coordinator with just the work directory. Read `next_actions` for the affected date, platform, or handoff. To checkpoint new evidence, supply the new manifest and the current revision reported by the coordinator. Older `0.1` checkpoints retain their archived bytes and replay under their original schema version. A new commit advances the state to `1.0`.
+
+```sh
+python3 -B 04-Workflows/weekly_workflow.py /path/to/week
+python3 -B 04-Workflows/dog_story_workflow.py /path/to/story
+python3 -B 04-Workflows/dog_story_workflow.py /path/to/story --media-only
+python3 -B 04-Workflows/dog_story_workflow.py /path/to/story --approved-copy facebook
+```
+
+Use `--approved-copy instagram` for the Instagram caption and receipt. Keep credentials, private source evidence, and media in authorized storage. The tracked Slack acceptance tests use synthetic fixtures and run from a fresh checkout.
+
+```sh
+python3 -B 04-Workflows/Dog-Stories/test_slack_handoff.py
+```
+
+[Dog-story acceptance cases](04-Workflows/Dog-Stories/Acceptance.md) · [Operational readiness and restore evidence](06-Quality/Operational-Readiness.md)
+
+## Project guide
+
+Start with the [master agent instructions](AGENTS.md) and the four Foundation rules before running either workflow. Use the role guides, skills, and evaluators at the stage where they apply.
+
+| Area | Where to look |
+|---|---|
+| Foundation rules | [Brand voice](01-Foundation/Brand-Voice.md) · [Social media](01-Foundation/Social-Media-Rules.md) · [Images](01-Foundation/Image-Rules.md) · [Approvals](01-Foundation/Approval-Rules.md) |
+| Role and task guidance | [Agents](02-Agents/) · [Skills](03-Skills/) · [Evaluators](06-Quality/Evaluators/) |
+| Record and validation tools | [Content](04-Workflows/Content-Workflow.md) · [Image](04-Workflows/Image-Workflow.md) · [Publishing](04-Workflows/Publishing-Workflow.md) |
+| Editorial and visual references | [Storytelling patterns](05-Knowledge/Storytelling-Patterns.md) · [Dog-story collage guide](05-Knowledge/Brand/Dog-Story-Collage.md) · [Tarheel logo](05-Knowledge/Brand/TWR_2.png) |

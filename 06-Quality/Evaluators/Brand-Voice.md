@@ -1,6 +1,6 @@
 # Brand voice
 
-Draft v0.1 · Phase 04
+Version 1.0
 
 **B1 · Tarheel tone — EDITORIAL**
 

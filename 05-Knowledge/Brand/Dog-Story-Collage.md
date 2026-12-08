@@ -1,6 +1,6 @@
 # Dog-story collage guide
 
-Reference ID `dog-story-collage-v1`
+Version 1.0 · Reference ID `dog-story-collage-v1`
 
 Use this optional layout for an authentic dog story when two or more distinct, authorized photos support the update. The reference captures the visual treatment documented in the [Colt pilot review](../../06-Quality/Incidents/2026-12-07-Colt-Approved-Copy-Handoff.md).
 

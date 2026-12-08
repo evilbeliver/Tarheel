@@ -1,6 +1,6 @@
 # Workflow failure recovery
 
-Draft v0.1 · Phase 08 design
+Version 1.0
 
 Recover by resuming the affected capability. Keep approved copy and media, original request and receipts, and successful results from other platforms. Use Tarheel's established Metricool upload and scheduling path once verified and authorized.
 

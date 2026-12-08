@@ -5,6 +5,8 @@ description: Draft and count a standalone Tarheel Weimaraner Rescue Instagram ca
 
 # Instagram Writing
 
+Version 1.0
+
 Use the [Tarheel storytelling patterns](../../05-Knowledge/Storytelling-Patterns.md) to choose a story structure that fits the post’s purpose and verified source material.
 
 Use the [Writing Agent contract](../../02-Agents/Writing-Agent.md) for input eligibility, approvals and output fields. Apply the Foundation before drafting. The source brief and work record provide the facts, links and permissions.

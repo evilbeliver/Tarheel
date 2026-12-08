@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "required": ["schema_version", "work_id", "mode", "timezone", "start_date", "end_date", "objective", "source_scope", "platforms", "reservations"],
   "properties": {
-    "schema_version": {"const": "0.1"},
+    "schema_version": {"enum": ["1.0", "0.1"]},
     "work_id": {"type": "string", "minLength": 1},
     "mode": {"const": "offline_mock"},
     "timezone": {"const": "America/New_York"},

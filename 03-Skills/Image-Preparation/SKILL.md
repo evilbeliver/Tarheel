@@ -5,6 +5,8 @@ description: Prepare Tarheel Weimaraner Rescue weekly artwork, dog-story photos 
 
 # Image Preparation
 
+Version 1.0
+
 Load the [Image Agent contract](../../02-Agents/Image-Agent.md), [Foundation image rules](../../01-Foundation/Image-Rules.md), and the validated image handoff. Choose the workflow from that handoff.
 
 ## Branding and framing

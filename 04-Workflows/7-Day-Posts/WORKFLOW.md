@@ -1,6 +1,6 @@
 # 7-Day Tarheel Post Workflow
 
-v0.1 · Design approved by David Cristinzio on December 6, 2026 · Offline checkpoint and review
+Version 1.0 · Initial design approved by David Cristinzio on December 6, 2026
 
 Use this workflow to coordinate a week of Tarheel Weimaraner Rescue Facebook and Instagram posts. It follows the [Foundation](../../01-Foundation/Social-Media-Rules.md) and uses the existing [Content](../Content-Workflow.md), [Image](../Image-Workflow.md) and [Publishing](../Publishing-Workflow.md) contracts. The offline coordinator replays supplied capability records, saves the work state, and shows the weekly plan, receipts and next steps. Live scheduling depends on verification of the established Metricool media handoff and destination configuration and explicit authorization for the actual posts.
 
@@ -50,7 +50,6 @@ python3 -B 04-Workflows/weekly_workflow.py /path/to/work-directory manifest-1.js
 python3 -B 04-Workflows/weekly_workflow.py /path/to/work-directory
 ```
 
-## Rollout gates
+## Live operating requirements
 
-1. Review the offline implementation and acceptance evidence before promoting it to the weekly baseline.
-2. Confirm Tarheel’s established Metricool media upload steps, actual accounts and supported disclosure settings. Run any live pilot only with separate authorization for the exact approved posts.
+Confirm Tarheel’s established Metricool media upload steps, actual accounts and supported disclosure settings. Obtain separate authorization for the exact approved posts before any live submission.

@@ -10,7 +10,7 @@ import content_workflow as content
 import dog_story_rules as rules
 import image_workflow as image
 import publishing_workflow as publishing
-from workflow_state import WorkRecord, approval, schedule_state
+from workflow_state import SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSIONS, WorkRecord, approval, schedule_state
 
 
 require = content.require
@@ -241,9 +241,10 @@ class DogStoryRun:
         return publishing.replay_mock(self.workflow, self.subject, record, self.work.root,
                                       platform_holds=holds, handoff_requirements=requirements)
 
-    def project(self, revision, updated_at):
+    def project(self, revision, updated_at, *, schema_version=SCHEMA_VERSION):
         content.timestamp(updated_at)
         require(type(revision) is int and revision > 0, "invalid state revision")
+        require(schema_version in SUPPORTED_SCHEMA_VERSIONS, "unsupported workflow checkpoint schema version")
         reference = self.records["content"]
         scope = {"story": self.intake["story"], "dog_ids": self.intake["dog_ids"]}
         if self.brief:
@@ -253,7 +254,7 @@ class DogStoryRun:
         subject = {"scope": scope, "topic_approval": {"status": "not_applicable"},
                    "research": {"status": "completed", "artifact": reference}, "platforms": {}, "media": {},
                    "drive": {"status": "pending", "attempts": 0}, "slack": {"status": "pending", "attempts": 0}}
-        state = {"schema_version": "0.1", "work_id": self.intake["work_id"], "workflow": "dog_story", "mode": "offline_mock",
+        state = {"schema_version": schema_version, "work_id": self.intake["work_id"], "workflow": "dog_story", "mode": "offline_mock",
                  "revision": revision, "updated_at": updated_at, "records": self.records, "subjects": {self.subject: subject}}
         actions = []
         review = {"work_id": state["work_id"], "mode": state["mode"], "scope": scope, "revision": revision,
@@ -403,7 +404,7 @@ class DogStoryRun:
 
 def load_run(work, checkpoint):
     run = DogStoryRun(work, checkpoint["records"])
-    rebuilt, review = run.project(checkpoint["revision"], checkpoint["updated_at"])
+    rebuilt, review = run.project(checkpoint["revision"], checkpoint["updated_at"], schema_version=checkpoint["schema_version"])
     require(rebuilt == checkpoint and work.read(review["archive_ref"]) == checkpoint, "checkpoint differs from replayed evidence")
     return run, review
 

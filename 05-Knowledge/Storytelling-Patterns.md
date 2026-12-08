@@ -1,5 +1,7 @@
 # Tarheel storytelling patterns
 
+Version 1.0
+
 Use this guide with the Facebook Writing, Instagram Writing and Content Critique skills. Choose the pattern that fits the facts and the reason for posting. A strong update usually has one moment readers can picture, one change they can understand and one reason to respond or act. The examples below show editorial choices. Use the current validated source brief for facts, quotes, status, permissions and public CTA destinations.
 
 ## Choose a story from the update

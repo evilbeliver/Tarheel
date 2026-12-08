@@ -1,12 +1,12 @@
 # Workflow state management
 
-Draft v0.1 · Phase 08 design
+Version 1.0
 
 Store one JSON state file per work record in authorized local storage. The [Workflow State schema](../Schemas/Workflow-State.schema.json) defines its shape. The state indexes the existing Content, Image and Publishing records. Those records retain the exact copy, media, approvals, events and receipts. The state can be reloaded in a fresh session without chat history.
 
 | Record | Contents |
 |---|---|
-| Top level | Schema version, stable work ID, workflow type, execution mode, monotonically increasing revision, timestamp, and artifact references. The first increment accepts offline mock state. |
+| Top level | Schema version, stable work ID, workflow type, execution mode, monotonically increasing revision, timestamp, and artifact references. Local checkpoints use `offline_mock` mode. |
 | Subject | One weekly date or one dog story with stable dog IDs. Track Research, topic approval, and the exact intended platform set. |
 | Platform | Track Writing, Critique, copy approval, and scheduling separately for Facebook and Instagram. Preserve the attempted operation and its actual readback. |
 | Media | Track each candidate and approval separately. A supplied clip has its own entry when it accompanies a still. |
@@ -16,7 +16,8 @@ Store one JSON state file per work record in authorized local storage. The [Work
 
 - Every reference points to a work-record-relative file and its SHA-256 digest. The digest here checks file bytes. A publishing operation ID instead binds the canonical submission payload as defined by the existing [Publishing Workflow](../Publishing-Workflow.md). Keep approval and receipt records with their original revisions.
 - Resolve paths inside the authorized work directory and verify file hashes before replay. Keep credentials, private artifacts, and real work records in authorized storage. Persist immutable artifact versions or copies before updating their references.
-- Use the state revision to reject stale updates. The proposed local writer serializes check-and-replace under a work-record lock and replaces the state atomically after flushing the new file. After interruption, reload the last committed revision and verify references before continuing.
+- Use the state revision to reject stale updates. The local writer serializes check-and-replace under a work-record lock and replaces the state atomically after flushing the new file. After interruption, reload the last committed revision and verify references before continuing.
+- New checkpoints use schema version `1.0`. The coordinators replay archived `0.1` checkpoints using their original schema version and digest. The next evidence commit writes a new `1.0` revision with the earlier snapshots and receipts retained.
 - Store per-operation intent and results before returning a new next action. Keep prior receipts in the referenced records. A state summary cannot serve as proof by itself.
 
 ## Invariants checked by the planner

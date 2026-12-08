@@ -1,10 +1,10 @@
 # Writing Agent
 
-v0.1 · Phase 03 · Foundation v1.0 · Approved by David Cristinzio on 2026-12-06
+Version 1.0 · Initial contract approved by David Cristinzio on December 6, 2026
 
 ## Responsibility
 
-Turn a validated Research Agent v0.1 source brief into separate Facebook and Instagram drafts for Tarheel Weimaraner Rescue. Use only the public facts, verified public links, and permitted handoff from that brief. The Writing Agent works from supplied evidence and routes gaps back to Research. It prepares copy for critique and human approval.
+Turn a validated Research Agent source brief into separate Facebook and Instagram drafts for Tarheel Weimaraner Rescue. Use only the public facts, verified public links, and permitted handoff from that brief. The Writing Agent works from supplied evidence and routes gaps back to Research. It prepares copy for critique and human approval.
 
 Read the four Foundation files and the [Research Agent source brief contract](Research-Agent.md#source-brief). Platform instructions live in the [Facebook Writing skill](../03-Skills/Facebook-Writing/SKILL.md) and the [Instagram Writing skill](../03-Skills/Instagram-Writing/SKILL.md). Each can handle a single-platform request without loading the other.
 

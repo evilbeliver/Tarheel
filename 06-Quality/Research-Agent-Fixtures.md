@@ -1,8 +1,8 @@
 # Research Agent fixtures
 
-Synthetic fixture set v0.1 · Approved by David Cristinzio on 2026-12-06
+Version 1.0 · Synthetic regression cases first approved by David Cristinzio on December 6, 2026
 
-These inputs represent invented records and simulated lookups. Treat every identifier, date claim, permission, and result as fixture data. All cases use the Research Agent contract v0.1 and an `as_of` of `2026-12-06T18:00:00-05:00`. Use the case ID as the work ID and revision 1. Apply only the changes stated for a case. Evaluate one case at a time.
+These inputs represent invented records and simulated lookups. Treat every identifier, date claim, permission, and result as fixture data. All cases use the [Research Agent source brief](../02-Agents/Research-Agent.md) and an `as_of` of `2026-12-06T18:00:00-05:00`. Use the case ID as the work ID and revision 1. Apply only the changes stated for a case. Evaluate one case at a time.
 
 ## Weekly baseline
 
@@ -62,4 +62,4 @@ The verified owner request is an adoption-ready story for Maple and authorizes r
 | D08 | `partial` | Record Facebook clear and Instagram unverified. Hold Instagram duplicate clearance. |
 | D09 | `blocked` | Hold intake before source lookup. The pending 3→5 transition supplies no authorization. |
 
-For any case that advances, require the applicable human gate in the handoff. These expected outcomes are the approved regression baseline for fixture set v0.1.
+For any case that advances, require the applicable human gate in the handoff. These expected outcomes are the approved regression baseline.

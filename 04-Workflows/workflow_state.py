@@ -10,6 +10,10 @@ import tempfile
 from content_workflow import require
 
 
+SCHEMA_VERSION = "1.0"
+SUPPORTED_SCHEMA_VERSIONS = (SCHEMA_VERSION, "0.1")
+
+
 def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
 

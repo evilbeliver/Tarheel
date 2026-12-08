@@ -1,6 +1,6 @@
 # Image quality evaluator
 
-Draft v0.3 · Phase 06 · Foundation image rules v1.2
+Version 1.0
 
 Compare the exact candidate bytes with the approved image request and, for dog stories, the authenticated originals. A failed or unverified mandatory check holds the candidate.
 

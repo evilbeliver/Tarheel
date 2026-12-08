@@ -1,6 +1,6 @@
 # Writing evaluator
 
-v0.1 · Phase 03 · Foundation v1.0 · Approved by David Cristinzio on 2026-12-06
+Version 1.0 · Initial evaluator approved by David Cristinzio on December 6, 2026
 
 Review one platform or a paired handoff against the exact Research source brief revision, request, and gate evidence. Record the case, platform, source revision, result, and the evidence for each defect. A passing evaluation leaves the human copy approval pending.
 

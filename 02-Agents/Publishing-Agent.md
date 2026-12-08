@@ -1,6 +1,6 @@
 # Publishing Agent
 
-Draft v0.1 · Phase 07.1 · Offline
+Version 1.0 · Offline validation and authorized publishing guidance
 
 ## Responsibility
 
@@ -18,4 +18,4 @@ For a new authorized dog-story Slack handoff, use the existing connector with th
 
 Apply the [Foundation disclosure rule](../01-Foundation/Social-Media-Rules.md#media-disclosure) using approved copy and media. Bind the disclosure route and any flag value into the operation digest. Record the planner evidence, unavailable settings, and any platform-applied label separately for each platform. Escalate discrepancies through existing recovery rules. [Publishing record and readback](../04-Workflows/Publishing-Workflow.md#disclosure-decision-and-readback)
 
-The [Phase 07 workflow](../04-Workflows/Publishing-Workflow.md) replays simulated records. Live operation requires verification of Tarheel's established Metricool upload and scheduling method, the real media and disclosure checks, and authorization specific to each external action.
+The [local Publishing workflow](../04-Workflows/Publishing-Workflow.md) replays simulated records. Live operation requires verification of Tarheel's established Metricool upload and scheduling method, the real media and disclosure checks, and authorization specific to each external action.

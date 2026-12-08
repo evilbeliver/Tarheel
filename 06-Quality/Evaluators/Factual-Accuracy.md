@@ -1,6 +1,6 @@
 # Factual accuracy
 
-Draft v0.1 · Phase 04
+Version 1.0
 
 All checks here are mandatory. Compare the exact submitted draft with the current public facts, verified links, and work record. Use the source brief's access restrictions when reporting findings.
 

@@ -1,6 +1,6 @@
 # Image rules
 
-Version 1.3 · Owner-directed media disclosure alignment
+Version 1.0 · Tarheel-AI release baseline
 
 ## Branding and dog visibility
 

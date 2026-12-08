@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Tarheel workflow state",
-  "description": "Durable offline Phase 08 state. Referenced workflow records contain the authoritative inputs, outputs and receipts.",
+  "description": "Durable offline Tarheel-AI state. Referenced workflow records contain the authoritative inputs, outputs and receipts.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "work_id", "workflow", "mode", "revision", "updated_at", "records", "subjects"],
   "properties": {
-    "schema_version": {"const": "0.1"},
+    "schema_version": {"enum": ["1.0", "0.1"]},
     "work_id": {"$ref": "#/$defs/id"},
     "workflow": {"enum": ["weekly", "dog_story"]},
     "mode": {"const": "offline_mock"},

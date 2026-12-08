@@ -1,5 +1,7 @@
 # Weekly holiday sources and ignore list
 
+Version 1.0
+
 ## Find and verify topics
 
 Use the approved calendar sources to discover candidates for the requested dates within the authorized Research scope. Verify the name, occurrence date in the requested year, and geographic scope against the organizer or issuing organization when available. For informal observances without an organizer source, corroborate the date with an independently maintained calendar. Record the direct verification link on the plan. If the date or applicability is unclear, check a different candidate. [Days Of The Year](https://www.daysoftheyear.com/) · [National Day Calendar](https://nationaldaycalendar.com/)

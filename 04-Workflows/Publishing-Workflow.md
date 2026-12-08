@@ -1,6 +1,6 @@
 # Publishing workflow
 
-Draft v0.1 · Phase 07.1 · Offline
+Version 1.0 · Offline validation and receipt replay
 
 The [Publishing Agent](../02-Agents/Publishing-Agent.md) prepares immutable platform operations from [approved content](Content-Workflow.md) and [approved media](Image-Workflow.md). The local runner reads supplied work records and replays mock receipts. The [approved design](Publishing-Workflow-Design.md) records the read-only capability checks and live gates.
 

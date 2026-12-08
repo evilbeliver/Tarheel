@@ -1,5 +1,7 @@
 # Daily copy and image review
 
+Version 1.0
+
 Record the work ID, date, approved observance, objective and exact topic approval reference. Link the current Research evidence and list any holds.
 
 ## Copy approval

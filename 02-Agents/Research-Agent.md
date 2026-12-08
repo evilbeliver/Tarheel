@@ -1,6 +1,6 @@
 # Research Agent
 
-v0.1 · Foundation v1.0 · Approved by David Cristinzio on 2026-12-06
+Version 1.0 · Initial contract approved by David Cristinzio on December 6, 2026
 
 ## Responsibility
 

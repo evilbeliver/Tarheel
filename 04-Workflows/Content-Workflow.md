@@ -1,8 +1,8 @@
 # Content workflow
 
-v0.1 · Phase 05 · Foundation v1.0 · Approved by David Cristinzio on 2026-12-06
+Version 1.0 · Initial workflow approved by David Cristinzio on December 6, 2026
 
-Phase 05 connects [Research](../02-Agents/Research-Agent.md), [Writing](../02-Agents/Writing-Agent.md), and [Critique](../02-Agents/Critique-Agent.md) through a local, replayable work record. The runner validates submitted artifacts, returns the next handoff, and ends at human-approved copy. Each role uses its own contract and the four Foundation files.
+The Content Workflow connects [Research](../02-Agents/Research-Agent.md), [Writing](../02-Agents/Writing-Agent.md), and [Critique](../02-Agents/Critique-Agent.md) through a local, replayable work record. The runner validates submitted artifacts, returns the next handoff, and ends at human-approved copy. Each role uses its own contract and the four Foundation files.
 
 The owner approved the Phase 05 workflow, local runner, and offline validation. The reviewed implementation is checked in at `72d80d3`.
 
@@ -31,7 +31,7 @@ For weekly Facebook, `draft.disclosure_route` records `caption` or a verified na
 
 | Event | Evidence supplied |
 |---|---|
-| `research` | Full `brief` in the Research v0.1 shape and `cleared_platforms` confirmed from its handoff. This explicit list translates the prose handoff to the tracked scope. An ineligible item stays held. |
+| `research` | Full `brief` in the [Research Agent shape](../02-Agents/Research-Agent.md) and `cleared_platforms` confirmed from its handoff. This explicit list translates the prose handoff to the tracked scope. An ineligible item stays held. |
 | `topic_approval` | For weekly copy, an authorized human records `decision: "approved"`, `source_revision`, exact topic `scope`, timestamp `at` with offset, and `evidence_id`. The approver is separate from the Research preparer. |
 | `draft` | One platform's Writing output with the work ID, exact source and draft revisions, scope and objective, caption, CTA and target, fact IDs, held items, and pending copy approval. Include the Instagram count and weekly text package where applicable. |
 | `critique` | Platform, exact draft `digest`, and scoped Critique `report`. On failure include the remediation `route` as `writing`, `research`, or `human`. Each finding has evidence and failed findings include a proposed repair. |

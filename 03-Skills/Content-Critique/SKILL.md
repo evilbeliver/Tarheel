@@ -5,6 +5,8 @@ description: Independently evaluate Tarheel Weimaraner Rescue Facebook or Instag
 
 # Content Critique
 
+Version 1.0
+
 Use the [Tarheel storytelling patterns](../../05-Knowledge/Storytelling-Patterns.md) to check whether the draft gives readers a specific moment, explains why it matters, and ends in a way that fits the post’s purpose.
 
 Use the [Critique Agent contract](../../02-Agents/Critique-Agent.md) for inputs, findings, and decision precedence. Review the Foundation and the work record. Require an independent reviewer and the exact draft and validated source revisions.

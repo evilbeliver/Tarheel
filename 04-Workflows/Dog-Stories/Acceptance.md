@@ -1,4 +1,6 @@
-# Phase 10 acceptance record and cases
+# Dog-story acceptance record and cases
+
+Version 1.0 · Acceptance cases and historical results
 
 David Cristinzio accepted the v0.1 offline implementation on December 6, 2026. The implementation is recorded in `0dfc2f5` and the acceptance decision in `5809c63`. [Dog Story Workflow](WORKFLOW.md)
 

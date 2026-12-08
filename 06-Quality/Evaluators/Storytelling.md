@@ -1,6 +1,6 @@
 # Storytelling
 
-Draft v0.1 · Phase 04
+Version 1.0
 
 **S1 · Specific story and objective — EDITORIAL**
 

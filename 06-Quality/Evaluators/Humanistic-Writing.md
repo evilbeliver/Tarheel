@@ -1,6 +1,6 @@
 # Humanistic writing
 
-Draft v0.1 · Phase 04
+Version 1.0
 
 **H1 · Natural, readable language — EDITORIAL**
 

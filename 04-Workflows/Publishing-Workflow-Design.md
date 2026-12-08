@@ -1,8 +1,8 @@
 # Publishing workflow design
 
-v0.1 · Phase 07 · Offline design approved by David Cristinzio on 2026-12-06
+Version 1.0 · Initial offline design approved by David Cristinzio on December 6, 2026
 
-Phase 07 adds publishing and handoff capabilities after [approved copy](Content-Workflow.md) and [approved media](Image-Workflow.md). The first implementation increment is offline preflight and mocked verification. The approved Foundation governs live authorization. Phase 06 is accepted as an offline baseline at commit `1519c7e`.
+The Publishing Workflow handles scheduling and handoffs after [approved copy](Content-Workflow.md) and [approved media](Image-Workflow.md). The local runner performs offline preflight and replays mock verification. The Foundation governs live authorization. The initial image workflow baseline was accepted at commit `1519c7e`.
 
 ## Read-only capability verification
 
@@ -15,9 +15,9 @@ Phase 07 adds publishing and handoff capabilities after [approved copy](Content-
 
 No schedule, upload, or message write was used for the capability check.
 
-## First implementation increment
+## Publishing inputs
 
-Provide a local Publishing Agent contract and a workflow that can validate a work record and replay mock connector receipts. Use the existing Content and Image workflow outputs and standard-library code. Keep each operation independently reportable and preserve the source artifacts.
+The Publishing Agent uses the Content and Image outputs to validate the work record and replay mock connector receipts. Each operation is reported independently with its source artifacts preserved.
 
 | Scope | Required input |
 |---|---|
@@ -34,7 +34,7 @@ Provide a local Publishing Agent contract and a workflow that can validate a wor
 4. **Reconcile before retry.** Inspect actual state after a missing or ambiguous response. Retry only a confirmed missing or failed operation, using the same approved payload. Bound retries and route unresolved matches or settings to human review. Preserve verified Facebook or Instagram successes if the other platform fails.
 5. **Handle required dog-story handoffs.** Verify approved assets and records in the confirmed Drive destinations. Confirm intended recipients can access the returned links. Prepare the originating Slack thread reply from verified results, with partial status where required. Verify the reply in that thread after an authorized send.
 
-## Acceptance evidence for this increment
+## Acceptance evidence
 
 - Offline tests cover approval bypass, stale digest, wrong brand, blocked dog status, missing or inaccessible media, wrong destination, disclosure uncertainty, timezone conversion, and scheduling conflicts.
 - Mock cases cover success, duplicate match, ambiguous timeout, one-platform failure, unavailable video format, missing Drive access, and the wrong Slack parent. Recovery preserves approved artifacts, exact payloads and previously verified receipts.

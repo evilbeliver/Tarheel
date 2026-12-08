@@ -1,6 +1,6 @@
 # Social media operating rules
 
-Version: 1.3 | Dog-story Slack handoff, December 8, 2026 Eastern
+Version 1.0 · Tarheel-AI release baseline
 
 ## Platform standards
 Create complete, platform-specific Facebook and Instagram captions. Use 3–5 relevant hashtags per platform (weekly guidelines v2), including #TarheelWeimaranerRescue and a relevant rescue/topic tag. Avoid unrelated trends and #fyp, #viral, #explorepage. Embed hashtags in final copy, not a separate bank. Instagram maximum 2,200 characters including spaces, line breaks, emojis and hashtags; provide final count. Use one primary CTA, verified URLs and approved facts. Applying these hashtag/count conventions to all dog posts is a proposed shared default; retain any approved dog-specific exceptions.

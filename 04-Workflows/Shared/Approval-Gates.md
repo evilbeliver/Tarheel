@@ -1,6 +1,6 @@
 # Workflow approval gates
 
-Draft v0.1 · Phase 08 design
+Version 1.0
 
 An approval applies to the exact artifact or operation shown to the reviewer. Store the authorized human actor, timestamp, exact scope digest and evidence receipt. The referenced Content, Image, or Publishing record remains the authority for the specific approval. A stored approval state alone cannot authorize an external action.
 

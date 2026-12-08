@@ -1,5 +1,7 @@
 # Local weekly work records
 
+Version 1.0 · Local evidence and checkpoint guide
+
 The [weekly coordinator](../weekly_workflow.py) accepts `offline_mock` records and reports `plan`, `report`, and `next_actions`. It validates and saves evidence from the existing workflow runners. Research lookups, editorial screening, caption writing, critique, image preparation and human approvals are supplied as records. The command performs local file operations only.
 
 ## Manifest
@@ -8,7 +10,7 @@ Use one JSON object with the following keys. Each reference is `{"path":"relativ
 
 | Key | Evidence |
 |---|---|
-| `weekly_input` | The [weekly input](Input-Schema.json). A reservation receipt supplies `actor`, `decision: "approved"`, `at`, `evidence_id`, `action: "reserve"`, date and campaign name. |
+| `weekly_input` | The [weekly input](Input-Schema.json). Use `schema_version: "1.0"` for a new intake. A reservation receipt supplies `actor`, `decision: "approved"`, `at`, `evidence_id`, `action: "reserve"`, date and campaign name. |
 | `holiday_exclusions` | A local snapshot of [Holiday-Exclusions.json](Holiday-Exclusions.json). |
 | `content` | The [Content record](../Content-Workflow.md). Create one subject per unreserved date and use the ISO date as its subject ID. Include the same weekly range, objective, platform set and Research scope in each subject. Keep Content events in their original order and append new events. |
 | `weekly_plan` | See the plan structure below. A new run can start with empty `days` and `skips` maps. |
@@ -24,3 +26,5 @@ Set `work_id` to the weekly ID and `owner` to the owner's actor ID in the truste
 ## Checkpoints and recovery
 
 The coordinator validates the seven dates, actor scope, recorded evidence hashes and next steps before writing `state.json`. It retains a digest-bound state snapshot for each checkpoint. To continue a partial schedule, reload the saved record and append an exact planner readback or reconciliation receipt for the unresolved platform. Keep the Publishing record’s historical preflight timestamp for replay. Missing approvals hold the affected step. Stale revisions, changed evidence bytes and conflicting receipts prevent a checkpoint. Keep all referenced files available for replay and archival.
+
+Keep older weekly intake files with their original manifests. The coordinator accepts v0.1 intake and replays saved v0.1 checkpoints using their saved schema version. The next committed checkpoint and its report use v1.0. [State contract](../Shared/State-Management.md#references-and-updates)

@@ -1,6 +1,6 @@
 # Critique Agent
 
-Draft v0.1 · Phase 04 · Foundation v1.0
+Version 1.0 · Tarheel-AI release baseline
 
 ## Responsibility
 

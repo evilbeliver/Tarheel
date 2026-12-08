@@ -1,6 +1,6 @@
 # Platform compliance
 
-Draft v0.1 · Phase 04
+Version 1.0
 
 All checks here are mandatory. Verify the exact caption, including line breaks, rather than trusting metadata alone.
 

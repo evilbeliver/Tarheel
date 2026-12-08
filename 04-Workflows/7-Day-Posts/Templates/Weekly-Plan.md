@@ -1,5 +1,7 @@
 # Weekly plan for review
 
+Version 1.0
+
 | Field | Value |
 |---|---|
 | Work ID | |

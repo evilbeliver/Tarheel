@@ -10,11 +10,10 @@ import sys
 import content_workflow as content
 import image_workflow as image
 import publishing_workflow as publishing
-from workflow_state import WorkRecord, approval, schedule_state
+from workflow_state import SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSIONS, WorkRecord, approval, schedule_state
 
 
 require = content.require
-VERSION = "0.1"
 PLATFORMS = content.PLATFORMS
 SCOPE_FIELDS = ("schema_version", "work_id", "mode", "timezone", "start_date", "end_date")
 RECORDS = {"weekly_input", "weekly_plan", "holiday_exclusions", "content", "media", "publishing"}
@@ -27,7 +26,8 @@ def text(value):
 def dates_for(intake):
     require(intake.keys() == set(SCOPE_FIELDS) | {"objective", "platforms", "source_scope", "reservations"},
             "invalid weekly intake fields")
-    require((intake["schema_version"], intake["mode"], intake["timezone"]) == (VERSION, "offline_mock", str(publishing.EASTERN)),
+    require(intake["schema_version"] in SUPPORTED_SCHEMA_VERSIONS
+            and (intake["mode"], intake["timezone"]) == ("offline_mock", str(publishing.EASTERN)),
             "weekly intake needs the supported offline version and Eastern timezone")
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", intake["work_id"]) and text(intake["objective"]),
             "weekly intake needs a work ID and objective")
@@ -193,13 +193,14 @@ class WeeklyRun:
             return {platform: {"stage": "blocked", "attempts": 0, "reason": reason} for platform in PLATFORMS}
         return publishing.replay_mock(self.workflow, day, record, self.work.root)["platforms"]
 
-    def project(self, revision, updated_at):
+    def project(self, revision, updated_at, *, schema_version=SCHEMA_VERSION):
         content.timestamp(updated_at)
         require(type(revision) is int and revision > 0, "invalid state revision")
-        state = {"schema_version": VERSION, "work_id": self.intake["work_id"], "mode": "offline_mock",
+        require(schema_version in SUPPORTED_SCHEMA_VERSIONS, "unsupported workflow checkpoint schema version")
+        state = {"schema_version": schema_version, "work_id": self.intake["work_id"], "mode": "offline_mock",
                  "workflow": "weekly", "revision": revision, "updated_at": updated_at,
                  "records": self.records, "subjects": {}}
-        report = {**{key: self.intake[key] for key in SCOPE_FIELDS}, "days": []}
+        report = {**{key: self.intake[key] for key in SCOPE_FIELDS}, "schema_version": schema_version, "days": []}
         summary = self.workflow.status()["subjects"] if self.workflow else {}
         actions = []
         for day in self.dates:
@@ -366,7 +367,7 @@ class WeeklyRun:
 
 def load_run(work, state):
     run = WeeklyRun(work, state["records"])
-    rebuilt, report, actions = run.project(state["revision"], state["updated_at"])
+    rebuilt, report, actions = run.project(state["revision"], state["updated_at"], schema_version=state["schema_version"])
     require(rebuilt == state and work.read(report["archive_ref"]) == state, "checkpoint differs from replayed evidence")
     return run, report, actions
 
