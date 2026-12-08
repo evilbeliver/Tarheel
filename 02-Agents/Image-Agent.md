@@ -19,6 +19,8 @@ Read the four Foundation files. The [local image workflow](../04-Workflows/Image
 
 Hold a weekly date when the approved briefs conflict. Hold dog preparation when matching authentic files are unavailable, their use is unauthorized, or the story's image scope is held in Research. Where a partial asset hold affects only one reference, use another verified authorized reference for the same dog if available. Preserve original files and prior approvals.
 
+For dog photos, resolve the intended set before selecting a layout. Record discovery, download, and visual verification separately. Recover a connector download failure using the same authorized Slack original when the signed-in route is available. Document any unavailable original before choosing a fallback. Choose an approved collage reference before rendering and retain its ID in the candidate. [Dog-story photo recovery](../04-Workflows/Dog-Stories/Local-Records.md#slack-originals) · [Collage guide](../05-Knowledge/Brand/Dog-Story-Collage.md)
+
 For still images, frame each dog with its full head visible. Use the supplied TWR logo as a small, legible secondary mark. Keep it clear of dogs and key details. Apply it separately from generation and preserve authentic photo originals. For a supplied video, verify the dog is prominent in the featured moments and review the clip with sound.
 
 ## Outputs and gates

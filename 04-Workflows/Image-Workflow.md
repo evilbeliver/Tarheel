@@ -36,6 +36,8 @@ Submit one local PNG or JPEG candidate. The record has a `candidate` object with
 
 When using the [optional dog-story collage guide](../05-Knowledge/Brand/Dog-Story-Collage.md), set `candidate.layout_reference` to `dog-story-collage-v1`. Use a square collage and list the lead original first in `photo_uses`. The existing candidate digest binds the layout reference and original order to the independent review and human approval. The reviewer checks the rendered composition and any headline against the source story.
 
+For the approved Blue three-photo arrangement, choose `dog.collage_reference: "blue-christmas-wish-v1"` in Research before rendering and match it in `candidate.layout_reference`. List the three originals in left, top-right, and bottom-right order. Review the actual panel geometry, full heads, type, and logo before approving the candidate. [Blue’s Christmas Wish](../05-Knowledge/Brand/Dog-Story-Collage.md#blues-christmas-wish)
+
 Publishing uses the approved origin and file digest to bind the [Foundation disclosure decision](../01-Foundation/Social-Media-Rules.md#media-disclosure) to the exact payload. Retain original references and the non-generative edit record for authentic media.
 
 ```sh

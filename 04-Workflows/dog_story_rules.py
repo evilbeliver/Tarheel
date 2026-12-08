@@ -81,6 +81,28 @@ def research_hold(brief, intake, policy):
         if source.get("channel_id") not in policy["source_channels"]:
             return "Research includes a reply or history source outside the authorized channels."
     dog = brief["dog"]
+    if "story_source_ids" in review:
+        checked = {review["parent_source_id"], *review.get("history_source_ids", []), *review.get("reply_source_ids", [])}
+        story_sources = set(review["story_source_ids"])
+        if not story_sources or not story_sources <= checked:
+            return "Identify the actual story source in the verified Slack parent, replies or history."
+        photo_sources = set(review.get("photo_source_ids", []))
+        supplied = {key for key, source in sources.items()
+                    if source.get("type") == "owner_attachment" and source.get("evidence_id")}
+        if not photo_sources <= checked | supplied:
+            return "Identify each photo source in the verified Slack history or authorized owner attachments."
+        for key in (story_sources | photo_sources) - supplied - {review["parent_source_id"]}:
+            source = sources[key]
+            locator = urlsplit(source.get("locator", ""))
+            if (locator.scheme != "https" or locator.netloc != policy["slack_host"] or locator.fragment
+                    or not re.fullmatch(rf"/archives/{re.escape(source['channel_id'])}/p[0-9]+", locator.path)):
+                return "The story or photo source permalink differs from its verified Slack channel."
+        for fact in brief["public_facts"]:
+            if fact.get("story_role") == "lead" and not set(fact["source_ids"]) & story_sources:
+                return "The lead observation needs evidence from the actual story source."
+        prior = review.get("previous_approved_post_source_id")
+        if prior is not None and (prior not in sources or not sources[prior].get("evidence_id")):
+            return "Cite the verified prior approved post or record that it was unavailable."
     prefix = dog["channel_prefix"].casefold()
     if prefix == "2a":
         return "The unsigned release blocks posting."
@@ -111,6 +133,20 @@ def research_hold(brief, intake, policy):
         if len(pages) < len(intake["dog_ids"]) or not content.required_bios_present(brief, scope, urls):
             return "Verify a distinct public full-bio or adoption page for every featured dog."
     return None
+
+
+def check_photo_recovery(brief, previous):
+    current = brief.get("dog", {}).get("photo_references", [])
+    prior = {photo["asset_id"]: photo for photo in previous.get("dog", {}).get("photo_references", [])}
+    for photo in current:
+        retrieval = photo.get("retrieval", {})
+        if retrieval.get("stage") == "visually_verified" and retrieval.get("route") == "signed_in_slack":
+            earlier = prior.get(photo["asset_id"], {})
+            file_id = retrieval.get("slack_file_id")
+            old_id = earlier.get("retrieval", {}).get("slack_file_id")
+            require(isinstance(file_id, str) and ID.fullmatch(file_id)
+                    and (not old_id or (file_id == old_id and set(photo["source_ids"]) == set(earlier["source_ids"]))),
+                    "signed-in Slack recovery must keep the original file ID and source message")
 
 
 def check_draft(draft, brief, story):

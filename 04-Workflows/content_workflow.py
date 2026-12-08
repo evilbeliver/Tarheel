@@ -101,6 +101,8 @@ def writing_brief(brief, scope):
                                  for row in brief["weekly_days"] if row["date"] == scope["date"]]
     else:
         dog = brief["dog"]
+        for projected, fact in zip(result["public_facts"], brief["public_facts"]):
+            projected.update(fields(fact, "story_role", "fit"))
         result["dog"] = fields(dog, "status", "effective_date", "channel_prefix", "status_source_ids", "preparation_permission_source_ids")
         result["dog"]["identities"] = [fields(identity, "id", "name") for identity in dog["identities"] if identity["id"] in scope["dog_ids"]]
         result["dog"]["verified_public_links"] = [fields(link, "purpose", "url", "dog_id", "source_ids") for link in dog_links(brief, scope)]
@@ -163,6 +165,9 @@ def validate_brief(brief, work_id, workflow):
                         "weekly topic lacks a trace to the Research sources")
     elif brief["result"] != "blocked":
         dog = brief["dog"]
+        require(all(fact.get("story_role") in {None, "lead", "context"}
+                    and fact.get("fit") in {None, "requirement", "recommendation"} for fact in facts),
+                "invalid dog-story fact role or fit classification")
         ids = [identity["id"] for identity in dog["identities"]]
         require(len(ids) == len(set(ids)), "duplicate dog identities in the brief")
         for field in ("status_source_ids", "preparation_permission_source_ids"):

@@ -13,7 +13,7 @@ Use this guide with the Facebook Writing, Instagram Writing and Content Critique
 
 | Purpose | How to tell it | Tarheel example |
 | --- | --- | --- |
-| Foster progress | Return to a specific detail from an earlier update. Show where it appears now and what else has changed. Give the dog room to be a work in progress. | Silva rested her head in a volunteer’s lap on the ride into rescue. Finding a lap in foster gives readers a familiar detail through which to see her settling in. [Silva’s Thanksgiving update](https://app.metricool.com/planner/calendar?blogId=7570597&openWithPostUuid=-1323775160199983968) |
+| Foster progress | Compare with the last approved post when available. Lead with one new, observable moment. Bring in a detail from the earlier update when it helps the reader understand the change. Give the dog room to be a work in progress. | Silva rested her head in a volunteer’s lap on the ride into rescue. Finding a lap in foster gives readers a familiar detail through which to see her settling in. [Silva’s Thanksgiving update](https://app.metricool.com/planner/calendar?blogId=7570597&openWithPostUuid=-1323775160199983968) |
 | A side of the dog we hadn’t seen | Set up an expectation with one true observation, then show what the dog did in a different setting. Let the behavior deliver the surprise. | Ghost’s boisterous yard play makes his calm barn visit worth telling. [Ghost’s farm visit](https://app.metricool.com/planner/calendar?blogId=7570597&openWithPostUuid=-4392258285759151758) |
 | Welcome or transport | Follow one object, interaction or decision through the handoff. Add the route and logistics only where they help tell the story. | The letter that traveled with Silva gives her welcome story a thread readers can follow. [Silva’s ride into rescue](https://app.metricool.com/planner/calendar?blogId=7570597&openWithPostUuid=-2244061754055441097) |
 | Adoption or foster recruitment | Make the current status clear early. Show what a day with the dog might look like through verified behavior. State material fit requirements and unknowns plainly, then give the verified application or foster route. | Rambo’s ball game makes him memorable. The caption also spells out the boundaries his next home needs to respect. Use current link rules for new posts. [Rambo’s adoption post](https://app.metricool.com/planner/calendar?blogId=7570597&openWithPostUuid=-3284538238127158812) |
@@ -33,6 +33,8 @@ Use this guide with the Facebook Writing, Instagram Writing and Content Critique
 ## Review before copy approval
 
 Find the sentence a reader could picture. Name the change, insight or outcome it supports. Check that a newcomer can identify the dog and understand the current status. Verify the scene, quotes, status, constraints and CTA against the brief. Read it aloud and revise the first line that sounds like it could introduce any dog. If the source only supports a brief update, keep it brief or ask Research for an observed moment.
+
+For a dog with placement or care constraints, state verified requirements plainly and attribute recommendations to their source. Keep that distinction in each platform caption, including when shortening the copy.
 
 ## Review basis
 

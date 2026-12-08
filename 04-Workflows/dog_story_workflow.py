@@ -69,6 +69,7 @@ class DogStoryRun:
             if event["kind"] == "research":
                 require(publishing.aware(event["brief"]["as_of"]) >= publishing.aware(self.intake["authorization"]["at"]),
                         "Research predates intake authorization")
+                rules.check_photo_recovery(event["brief"], self.briefs[-1] if self.briefs else {})
                 self.briefs.append(event["brief"])
             elif event["kind"] == "draft":
                 brief = self.briefs[-1] if self.briefs else None
@@ -137,10 +138,11 @@ class DogStoryRun:
     def evaluate_media(self):
         candidates = {}
         originals = {name: self.work.path(reference["path"]) for name, reference in self.originals.items()}
+        available = self.original_availability()[0] if self.brief and "selected_photo_ids" in self.brief["dog"] else None
         for key, entry in self.candidates.items():
             record = self.work.read(entry["review"])
             kind = "video" if record["candidate"].get("origin") == "authentic_video" else "image"
-            request = image.build_request(self.workflow, self.subject, kind)
+            request = image.build_request(self.workflow, self.subject, kind, available_originals=available if kind == "image" else None)
             try:
                 result = image.evaluate(self.workflow, request, record, self.work.path(entry["file"]["path"]), originals)
             except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -148,7 +150,7 @@ class DogStoryRun:
             candidates[key] = {**result, "kind": kind}
         return candidates
 
-    def media_preparation_action(self):
+    def original_availability(self):
         dog = self.brief["dog"]
         dog_ids = set(self.intake["dog_ids"])
         available = set()
@@ -161,8 +163,12 @@ class DogStoryRun:
                         or original.get("authentic") is not True or original.get("authorized_use") is not True):
                     continue
                 reference = self.originals.get(asset)
+                retrieval = original.get("retrieval", {})
+                if retrieval.get("stage") == "unavailable":
+                    issues[asset] = retrieval.get("reason") or "Record why the selected original remains unavailable."
+                    continue
                 if original.get("accessible") is not True or not reference:
-                    issues[asset] = "Authorized original has no verified local download."
+                    issues[asset] = retrieval.get("reason") or "Authorized original has no verified local download."
                     continue
                 if reference["sha256"] != original.get("sha256"):
                     issues[asset] = "Local bytes differ from the authorized original digest."
@@ -175,6 +181,10 @@ class DogStoryRun:
                         issues[asset] = "Local original does not have a readable PNG or JPEG header."
                         continue
                 available.add(asset)
+        return available, issues
+
+    def media_preparation_action(self):
+        available, issues = self.original_availability()
         request = image.build_request(self.workflow, self.subject, available_originals=available)
         action = {"step": request["stage"] if request["stage"] != "held" else "resolve_media",
                   "reason": request.get("reason"), "content_ref": self.records["content"]}
@@ -182,6 +192,8 @@ class DogStoryRun:
             action["original_issues"] = issues
         if request["stage"] == "prepare_image":
             action.update(layout=request["layout"], originals=[photo["asset_id"] for photo in request["eligible_photos"]])
+            if "layout_reference" in request:
+                action["layout_reference"] = request["layout_reference"]
         elif request["stage"] == "prepare_video":
             action.update(layout=request["layout"], originals=[video["asset_id"] for video in request["eligible_videos"]])
         return action
@@ -247,6 +259,19 @@ class DogStoryRun:
         review = {"work_id": state["work_id"], "mode": state["mode"], "scope": scope, "revision": revision,
                   "next_actions": actions,
                   "platforms": {}, "slots": {}, "drive": {"status": "pending"}, "slack": {"status": "pending"}}
+        if self.brief and not self.research_reason:
+            sources = self.brief["slack_evidence"]
+            if "story_source_ids" in sources:
+                review["sources"] = {key: sources[key] for key in (
+                    "parent_source_id", "story_source_ids", "photo_source_ids", "previous_approved_post_source_id") if key in sources}
+                review["sources"]["reply_thread"] = self.intake["thread"]
+            if "selected_photo_ids" in self.brief["dog"]:
+                selected = self.brief["dog"]["selected_photo_ids"]
+                _, issues = self.original_availability()
+                review["photo_recovery"] = {
+                    photo["asset_id"]: {"stage": photo.get("retrieval", {}).get("stage", "unrecorded"),
+                                        "issue": issues.get(photo["asset_id"])}
+                    for photo in self.brief["dog"].get("photo_references", []) if photo["asset_id"] in selected}
 
         def checkpoint_view():
             review["archive_ref"] = self.work.archive_reference(state)
@@ -305,6 +330,8 @@ class DogStoryRun:
             stage = operation["stage"]
             subject["platforms"][platform]["schedule"] = schedule_state(operation, self.publishing, reference, publishing.MAX_ATTEMPTS)
             review["platforms"][platform].update(publishing.platform_snapshot({platform: operation})[platform])
+            if operation.get("planner_url"):
+                review["platforms"][platform]["planner_url"] = operation["planner_url"]
             review["platforms"][platform]["evidence_ref"] = reference
             if operation.get("reason"):
                 review["platforms"][platform]["reason"] = operation["reason"]
@@ -363,6 +390,8 @@ class DogStoryRun:
                    if action["step"] in MEDIA_ACTIONS and (asset is None or action.get("asset") == asset)]
         result = {key: review[key] for key in ("work_id", "mode", "scope", "revision", "archive_ref")}
         result["next_actions"] = actions
+        if "photo_recovery" in review:
+            result["photo_recovery"] = review["photo_recovery"]
         result["media"] = {key: {**item, "review_ref": self.records["media"][f"{key}.review"]}
                            for key, item in media.items() if asset is None or key == asset}
         if self.research_reason:

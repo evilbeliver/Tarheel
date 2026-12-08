@@ -20,6 +20,7 @@ CHECKS = {"association", "provenance", "composition", "branding", "head_visibili
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LOGO_PATH = Path("05-Knowledge/Brand/TWR_2.png")
 DOG_COLLAGE_REFERENCE = "dog-story-collage-v1"
+BLUE_COLLAGE_REFERENCE = "blue-christmas-wish-v1"
 DIGEST = re.compile(r"[0-9a-f]{64}")
 JPEG_DIMENSION_MARKERS = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
                           0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
@@ -93,10 +94,37 @@ def build_request(workflow, subject_id, media=None, *, available_originals=None)
     require(len(ids) == len(set(ids)), "Research media asset IDs must be unique")
     image_blocked, photo_holds = holds_for(brief, request, set(ids), IMAGE_STEPS)
     video_blocked, video_holds = holds_for(brief, request, set(ids), VIDEO_STEPS)
+    slack = brief.get("slack_evidence", {})
+    if "story_source_ids" in slack:
+        photo_sources = set(slack.get("photo_source_ids", []))
+        photo_holds.extend(photo["asset_id"] for photo in photo_refs if not set(photo.get("source_ids", [])) & photo_sources)
     if available_originals is not None:
         missing = set(ids) - available_originals
         photo_holds += sorted(missing)
         video_holds += sorted(missing)
+    dog = brief["dog"]
+    if media != "video" and "selected_photo_ids" in dog:
+        selection = dog["selected_photo_ids"]
+        by_id = {photo["asset_id"]: photo for photo in photo_refs}
+        require(isinstance(selection, list) and selection and len(set(selection)) == len(selection)
+                and set(selection) <= by_id.keys(), "selected photo IDs must identify distinct Research originals")
+        photo_refs = []
+        unresolved = []
+        for asset in selection:
+            photo = by_id[asset]
+            retrieval = photo.get("retrieval", {})
+            stage = retrieval.get("stage")
+            if stage == "unavailable" and retrieval.get("reason"):
+                continue
+            if (stage == "visually_verified" and retrieval.get("evidence_id")
+                    and all(photo.get(key) is True for key in ("accessible", "authentic", "authorized_use"))
+                    and DIGEST.fullmatch(photo.get("sha256") or "") and asset not in photo_holds
+                    and (available_originals is None or asset in available_originals)):
+                photo_refs.append(photo)
+            else:
+                unresolved.append(asset)
+        if unresolved:
+            return held(request, f"Resolve the selected originals before choosing a layout: {', '.join(unresolved)}.")
     eligible = eligible_sources(photo_refs, dog_ids, source_ids, photo_holds) if not image_blocked else []
     by_id = {photo["asset_id"]: photo for photo in eligible}
     for photo in photo_refs:
@@ -126,6 +154,11 @@ def build_request(workflow, subject_id, media=None, *, available_originals=None)
     if not covers_story and not collage_preferred:
         return held(request, "No accessible, authorized photo selection covers the verified dog IDs.")
     request["origin"] = "authentic_photo"
+    if reference := dog.get("collage_reference"):
+        require(reference in {DOG_COLLAGE_REFERENCE, BLUE_COLLAGE_REFERENCE}, "unknown Tarheel collage reference")
+        if not collage_preferred or (reference == BLUE_COLLAGE_REFERENCE and len(distinct) != 3):
+            return held(request, "Recheck the selected photos or choose a suitable approved layout reference.")
+        request["layout_reference"] = reference
     request["brand_logo"] = {"path": LOGO_PATH.as_posix(), "sha256": file_digest(PROJECT_ROOT / LOGO_PATH)}
     request["request_digest"] = content_digest(request)
     return {**request, "layout": "collage_preferred" if collage_preferred else "single",
@@ -201,12 +234,18 @@ def check_candidate(request, candidate, asset_path, originals):
         require(width == height and not photo_uses, "weekly candidate must be square with generated provenance")
         require("layout_reference" not in candidate, "weekly artwork cannot use a dog-story collage reference")
         return
+    reference = candidate.get("layout_reference")
+    if "layout_reference" in request:
+        require(reference == request["layout_reference"], "candidate must use the collage reference chosen before rendering")
     if "layout_reference" in candidate:
-        require(candidate["layout_reference"] == DOG_COLLAGE_REFERENCE and layout == "collage" and width == height,
+        require(reference in {DOG_COLLAGE_REFERENCE, BLUE_COLLAGE_REFERENCE} and layout == "collage" and width == height,
                 "the dog-story collage reference requires a recognized square collage layout")
 
     eligible = {photo["asset_id"]: photo for photo in request["eligible_photos"]}
     ids = [use["original_id"] for use in photo_uses]
+    if reference == BLUE_COLLAGE_REFERENCE:
+        require(len(ids) == 3 and request.get("layout_reference") == reference,
+                "Blue's reference needs three ordered originals and must be selected before rendering")
     minimum = 1 if layout == "single" else 2
     require(len(ids) >= minimum and (layout == "collage" or len(ids) == 1)
             and len(ids) == len(set(ids)), "layout requires the correct number of distinct originals")
