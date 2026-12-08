@@ -11,7 +11,7 @@ An approval applies to the exact artifact or operation shown to the reviewer. St
 | Media | Candidate revision, file digest, selected media and associated approved copy | Ready image request and passing independent review. Approve each still or supplied clip on its own. |
 | Schedule | Brand, account, platform, date and Eastern time, format, caption and media digests, and applicable disclosure settings | Copy and media approvals, current preflight and explicit scheduling authorization. |
 | Drive | Exact destinations, file manifest and scope | Verified platform results and intended recipient access. |
-| Slack | Exact originating channel and parent timestamp and authorized handoff message | Verified Drive links and platform status included in the message. |
+| Slack | Exact originating channel and parent timestamp and authorized two-link dog-story reply | Verified platform status and reviewer access to the Drive story record and approved media. |
 
 The orchestrator may request or replay an approval receipt from an authorized human other than the preparer where required. Critique and human approval are separate records. Feedback routes work for revision. Before live execution, validate that the current real-world authority and source evidence support the action.
 

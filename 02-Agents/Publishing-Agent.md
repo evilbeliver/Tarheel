@@ -14,6 +14,8 @@ Use the [Content Workflow](../04-Workflows/Content-Workflow.md) and [Image Workf
 
 Return the preflight result, immutable submission digest, mock receipt history, platform status, Drive verification, and the [Slack volunteer review handoff](../01-Foundation/Social-Media-Rules.md#slack-review-handoff). Report Slack separately from the schedule, with its pending blocker or verified reply permalink. A submission receipt advances to independent verification. A missing or ambiguous receipt calls for reconciliation. Retry confirmed missing operations within the attempt limit using their original payloads.
 
+For a new authorized dog-story Slack handoff, use the existing connector with the exact `volunteer_review_v2` send arguments and read the original thread to verify one matching reply. Use the same readback after a timeout before considering another send. [Dog-story connector and retry instructions](../04-Workflows/Dog-Stories/Local-Records.md#handoff-receipts-and-restart)
+
 Apply the [Foundation disclosure rule](../01-Foundation/Social-Media-Rules.md#media-disclosure) using approved copy and media. Bind the disclosure route and any flag value into the operation digest. Record the planner evidence, unavailable settings, and any platform-applied label separately for each platform. Escalate discrepancies through existing recovery rules. [Publishing record and readback](../04-Workflows/Publishing-Workflow.md#disclosure-decision-and-readback)
 
 The [Phase 07 workflow](../04-Workflows/Publishing-Workflow.md) replays simulated records. Live operation requires verification of Tarheel's established Metricool upload and scheduling method, the real media and disclosure checks, and authorization specific to each external action.

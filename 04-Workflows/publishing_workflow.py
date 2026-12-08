@@ -22,6 +22,8 @@ EASTERN = ZoneInfo("America/New_York")
 MAX_ATTEMPTS = 3
 VERIFIED = {"scheduled_verified", "published_verified"}
 VOLUNTEER_REVIEW = "volunteer_review_v1"
+VOLUNTEER_REVIEW_LINKS = "volunteer_review_v2"
+DRIVE_HOSTS = {"drive.google.com", "docs.google.com"}
 WEBSITE_DESTINATIONS = {
     "adopted": "website_happy_tails",
     "alumni": "website_alum",
@@ -391,7 +393,7 @@ def handoff_plan(workflow, subject, record, operations, media, requirements=None
     trusted = record.get("trusted_handoff", {})
     proposed = record.get("handoff", {})
     review_format = proposed.get("review_format")
-    require(review_format in {None, VOLUNTEER_REVIEW}, "unknown volunteer review format")
+    require(review_format in {None, VOLUNTEER_REVIEW, VOLUNTEER_REVIEW_LINKS}, "unknown volunteer review format")
     required = required_destinations(brief, scope) if requirements is None else requirements["folders"].keys()
     folders = proposed.get("folders", {})
     if folders.keys() != required or any(not value or trusted.get("folders", {}).get(key) != value
@@ -399,6 +401,8 @@ def handoff_plan(workflow, subject, record, operations, media, requirements=None
         return {"drive": "blocked", "slack": "blocked", "reason": "required Drive destinations are unverified"}
     if not thread_equal(proposed.get("thread"), trusted.get("thread")):
         return {"drive": "blocked", "slack": "blocked", "reason": "originating Slack parent is unverified"}
+    if review_format == VOLUNTEER_REVIEW_LINKS and requirements is None:
+        return {"drive": "blocked", "slack": "blocked", "reason": "the dog-story coordinator must verify the intake parent"}
     if requirements is not None:
         if not thread_equal(proposed["thread"], requirements["thread"]):
             return {"drive": "blocked", "slack": "blocked", "reason": "Slack target differs from the verified intake parent"}
@@ -411,12 +415,22 @@ def handoff_plan(workflow, subject, record, operations, media, requirements=None
         return {"drive": "waiting", "slack": "waiting"}
     manifest = proposed.get("files", {})
     expected = {}
-    for platform, operation in operations.items():
-        if operation["stage"] in VERIFIED:
-            expected[f"caption:{platform}"] = sha256(operation["payload"]["caption"].encode("utf-8")).hexdigest()
-            for key, item in media.items():
-                if item in operation["payload"]["media"]:
-                    expected[f"media:{key}"] = item["sha256"]
+    verified = {name: op for name, op in operations.items() if op["stage"] in VERIFIED}
+    for platform, operation in verified.items():
+        expected[f"caption:{platform}"] = sha256(operation["payload"]["caption"].encode("utf-8")).hexdigest()
+        for key, item in media.items():
+            if item in operation["payload"]["media"]:
+                expected[f"media:{key}"] = item["sha256"]
+    review_fields = {}
+    if review_format == VOLUNTEER_REVIEW_LINKS:
+        scheduled_media = [f"media:{asset}" for platform in ("facebook", "instagram") if platform in verified
+                           for asset in record["submissions"][platform]["assets"]]
+        review_media = proposed.get("review_media", scheduled_media[0])
+        if review_media not in scheduled_media:
+            return {"drive": "blocked", "slack": "blocked",
+                    "reason": "the Slack media link must identify an approved scheduled asset"}
+        review_fields = {"review_format": review_format, "review_media": review_media,
+                         "slack_host": requirements["slack_host"]}
     image_keys = {f"media:{name}" for name, entry in media.items() if entry["kind"] == "image"}
     if requirements is not None and len(folders) > 1 and not image_keys.intersection(expected):
         website_image = proposed.get("website_image")
@@ -428,7 +442,18 @@ def handoff_plan(workflow, subject, record, operations, media, requirements=None
         return {"drive": "blocked", "slack": "blocked", "reason": "Drive file manifest differs from verified work"}
     files = {key: manifest[key] for key in expected}
     platforms = platform_snapshot(operations)
-    record_digest = content_digest(platforms)
+    record_content = platforms
+    if review_format == VOLUNTEER_REVIEW_LINKS:
+        planner_links = [op.get("planner_url") for op in verified.values()]
+        if not all(planner_links) or len(set(planner_links)) != len(planner_links):
+            return {"drive": "blocked", "slack": "blocked",
+                    "reason": "verify a distinct planner link for each scheduled platform in the Drive story record"}
+        record_content = {"work_id": workflow.work_id, "subject": subject, "story": requirements["story"],
+                          "platforms": deepcopy(platforms)}
+        for name, op in verified.items():
+            record_content["platforms"][name].update(caption=op["payload"]["caption"], planner_url=op["planner_url"])
+        review_fields["record_content"] = record_content
+    record_digest = content_digest(record_content)
     if not proposed.get("record_name"):
         return {"drive": "blocked", "slack": "blocked", "reason": "Drive record name has not been verified"}
     files["record"] = {"name": f"{proposed['record_name']}-{record_digest[:12]}.json", "sha256": record_digest}
@@ -440,7 +465,7 @@ def handoff_plan(workflow, subject, record, operations, media, requirements=None
                   for role in folders}
     plan = {"folders": folders, "files": files, "placements": placements,
             "thread": proposed["thread"], "platforms": platforms,
-            "work_id": workflow.work_id, "subject": subject}
+            "work_id": workflow.work_id, "subject": subject, **review_fields}
     if requirements is not None:
         plan["story"] = requirements["story"]
         plan["media"] = {key: media[key.removeprefix("media:")]["kind"] for key in expected if key.startswith("media:")}
@@ -470,6 +495,11 @@ def observed_drive_files(observed):
     return actual
 
 
+def review_drive_files(plan, actual):
+    folder = plan["folders"]["dog_records"]
+    return [actual[folder, plan["files"][key]["name"]] for key in ("record", plan["review_media"])]
+
+
 def drive_readback(handoff, event, actors, earliest):
     require(handoff["drive"] == "ready" and event.get("operation_id") == handoff["operation_id"],
             "Drive readback has no eligible matching handoff")
@@ -478,25 +508,41 @@ def drive_readback(handoff, event, actors, earliest):
     actual = observed_drive_files(event["files"])
     require({key: item["sha256"] for key, item in actual.items()} == drive_files(handoff["plan"]),
             "Drive folder, file or digest differs from the approved handoff")
-    if "review_captions" in handoff["plan"]:
-        require(all(https_link(item["link"], {"drive.google.com", "docs.google.com"}) for item in actual.values()),
+    plan = handoff["plan"]
+    links_only = plan.get("review_format") == VOLUNTEER_REVIEW_LINKS
+    if "review_captions" in plan or links_only:
+        require(all(https_link(item["link"], DRIVE_HOSTS) for item in actual.values()),
                 "volunteer review needs verified Google Drive links for the approved files")
+    if links_only:
+        story, media = review_drive_files(plan, actual)
+        require(story["file_id"] != media["file_id"] and story["link"] != media["link"]
+                and all(not re.search(r"[()\[\]<>\\]", item["link"]) for item in (story, media)),
+                "Slack needs two distinct verified Google Drive file links usable in Markdown")
     handoff.update(drive="verified", slack="ready", drive_receipt=deepcopy(event))
 
 
 def slack_preview(handoff, operations=None):
     receipt = handoff["drive_receipt"]
-    platforms = handoff["plan"]["platforms"]
+    plan = handoff["plan"]
+    platforms = plan["platforms"]
     all_verified = all(op["status"] in VERIFIED and not op.get("verification_issue") for op in platforms.values())
     status = "PARTIAL"
     if all_verified:
         status = "PUBLISHED & VERIFIED" if all(op["status"] == "published_verified"
                                                for op in platforms.values()) else "SCHEDULED & VERIFIED"
-    preview = {"status": status, "thread": handoff["plan"]["thread"],
+    if plan.get("review_format") == VOLUNTEER_REVIEW_LINKS:
+        story, media = review_drive_files(plan, observed_drive_files(receipt["files"]))
+        text = (f"[Approved Facebook and Instagram captions]({story['link']})\n"
+                f"[Approved image, collage, or clip]({media['link']})")
+        thread = plan["thread"]
+        return {"status": status, "review_format": VOLUNTEER_REVIEW_LINKS, "thread": thread,
+                "drive_operation_id": handoff["operation_id"], "text": text,
+                "send_args": {"channel_id": thread["channel_id"], "thread_ts": thread["parent_ts"],
+                              "reply_broadcast": False, "unfurl_app_links": False, "message": text}}
+    preview = {"status": status, "thread": plan["thread"],
                "platforms": platforms, "drive_links": [item["link"] for item in receipt["files"]]}
     if "story" in handoff["plan"]:
         preview.update(story=handoff["plan"]["story"], approved_media=handoff["plan"]["media"])
-    plan = handoff["plan"]
     if "review_captions" in plan:
         captions = plan["review_captions"]
         planner_urls = {platform: (operations or {}).get(platform, {}).get("planner_url") for platform in captions}
@@ -529,6 +575,8 @@ def verify_review_reply(event, preview, plan):
     require(type(event.get("match_count")) is int and event["match_count"] == 1
             and event.get("observed_text") == preview["text"],
             "Slack readback must show one exact volunteer review reply")
+    if preview.get("review_format") == VOLUNTEER_REVIEW_LINKS:
+        require(event.get("reply_broadcast", False) is False, "Slack review reply was broadcast to the channel")
     reply_id = event["reply_id"]
     require(isinstance(reply_id, str) and re.fullmatch(r"[0-9]+\.[0-9]+", reply_id)
             and reply_id != preview["thread"]["parent_ts"], "Slack review needs the actual reply timestamp")
@@ -628,6 +676,11 @@ def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff
     def current_plan():
         return handoff_plan(workflow, subject, record, operations, media, handoff_requirements)
 
+    def handoff_is_current(candidate):
+        if candidate["plan"].get("review_format") == VOLUNTEER_REVIEW_LINKS:
+            return candidate["operation_id"] == current_plan().get("operation_id")
+        return candidate["plan"]["platforms"] == platform_snapshot(operations)
+
     for event in record["events"]:
         key, digest = event["id"], content_digest(event)
         require(key, "receipt event ID is required")
@@ -647,7 +700,7 @@ def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff
                 digest, earliest = candidate["operation_id"], aware(record["as_of"])
                 partial = any(item["status"] not in VERIFIED or item.get("verification_issue") for item in candidate["plan"]["platforms"].values())
             else:
-                require(handoff and handoff["slack"] == "ready" and handoff["plan"]["platforms"] == platform_snapshot(operations),
+                require(handoff and handoff["slack"] == "ready" and handoff_is_current(handoff),
                         "Slack intent requires current verified Drive evidence")
                 preview = slack_preview(handoff, operations)
                 require(preview is not None, "Slack intent requires verified planner links for the review reply")
@@ -712,7 +765,7 @@ def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff
                        if not operations[platform].get("planner_url")]
             handoff["slack_reason"] = (f"Verify the {' and '.join(missing)} planner link for the Slack reply." if missing
                                        else "Verify distinct Facebook and Instagram planner links for the Slack reply.")
-        handoff["refresh_required"] = handoff["plan"]["platforms"] != platform_snapshot(operations)
+        handoff["refresh_required"] = not handoff_is_current(handoff)
     if attempts is not None:
         planned = current_plan() if handoff.get("refresh_required") else handoff
         if handoff.get("refresh_required"):

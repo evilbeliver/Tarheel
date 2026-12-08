@@ -1,6 +1,6 @@
 # Social media operating rules
 
-Version: 1.2 | Media disclosure and volunteer review handoff, December 7, 2026 Eastern
+Version: 1.3 | Dog-story Slack handoff, December 8, 2026 Eastern
 
 ## Platform standards
 Create complete, platform-specific Facebook and Instagram captions. Use 3–5 relevant hashtags per platform (weekly guidelines v2), including #TarheelWeimaranerRescue and a relevant rescue/topic tag. Avoid unrelated trends and #fyp, #viral, #explorepage. Embed hashtags in final copy, not a separate bank. Instagram maximum 2,200 characters including spaces, line breaks, emojis and hashtags; provide final count. Use one primary CTA, verified URLs and approved facts. Applying these hashtag/count conventions to all dog posts is a proposed shared default; retain any approved dog-specific exceptions.
@@ -46,21 +46,15 @@ Bind the disclosure decision to the exact approved caption and media in the publ
 ## Publishing and handoff
 Preserve Tarheel's established Metricool upload method. Confirm brand, platform, date, time, approved copy, media, and disclosure before submission. Verify both platforms independently and retain IDs and receipts. Record scheduled and published results separately.
 
-For dog stories, use Google Drive for approved captions, assets and records, then reply in the originating Slack thread. Verify that the intended Tarheel reviewers can open the Drive links. Include each requested platform's full approved caption, scheduled Eastern time and verified planner link. Use Drive links for the reviewer files and include the approved image, collage or clip link. Rainbow Bridge copy and graphic also go to the Website Rainbow Bridge folder. Adopted copy and graphic also go to Website Happy Tails folder. Alumni copy and graphic also go to Website-Alum. Label authorized partial updates accurately. A verified schedule and a verified Slack handoff are separate results. Keep Slack pending until readback confirms the exact reply in the original thread and records its permalink. Report the specific blocker in the completion summary.
+For dog stories, keep the full approved captions, scheduled Eastern times, verified Metricool planner links, and actual platform status in the Google Drive story record. Keep approved media in Drive and verify that the intended Tarheel reviewers can open both the story record and the approved media. Rainbow Bridge copy and graphic also go to the Website Rainbow Bridge folder. Adopted copy and graphic also go to the Website Happy Tails folder. Alumni copy and graphic also go to Website-Alum. Reflect authorized partial status in the Drive story record and completion report.
 
 ### Slack review handoff
-```text
-[Dog] — [Post type]
-SCHEDULED & VERIFIED
-Google Drive review files: [approved caption files, media and record links]
-Facebook — scheduled [full date and time Eastern]
-Planner: [verified Facebook planner link]
-[Full approved Facebook caption]
-Instagram — scheduled [full date and time Eastern]
-Planner: [verified Instagram planner link]
-[Full approved Instagram caption]
+```markdown
+[Approved Facebook and Instagram captions](verified Google Drive story record URL)
+[Approved image, collage, or clip](verified Google Drive approved media URL)
 ```
-Use partial status instead of the success heading when verification is incomplete. No fabricated identifiers. Respect the established same-thread revision practice.
+
+With separate handoff authorization, send those two labeled links as the entire Slack message. Use the verified original request's timestamp as `thread_ts` and set `reply_broadcast: false` or use a confirmed false default. Read the original thread back and confirm exactly one matching reply containing both links. Record its permalink. After a timeout, check the thread before any retry and record an existing match as the original result. Report Slack separately from the schedule and identify any blocker while Slack is pending. Retain historical handoff records in their original formats.
 
 ## Open confirmation items
-Exact Drive folder hierarchy and filenames; complete original Slack handoff formatting; meaning and activation of prefix 7; precise courtesy repost timing; precise transition-trigger mechanics; approved reviewer roster; live Metricool upload/verification contract and brand IDs. These were not fully recoverable from the historical summaries. Preserve existing working configuration and do not invent missing details. Confirm during the relevant workflow phase before live execution.
+Exact Drive folder hierarchy and filenames; meaning and activation of prefix 7; precise courtesy repost timing; precise transition-trigger mechanics; approved reviewer roster; live Metricool upload/verification contract and brand IDs. These were not fully recoverable from the historical summaries. Preserve existing working configuration and do not invent missing details. Confirm during the relevant workflow phase before live execution.

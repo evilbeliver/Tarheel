@@ -16,7 +16,7 @@ Turn an authorized Slack story into verified Facebook and Instagram results, a D
 | 6. Propose slots and authorize scheduling | Apply the priority table below in Eastern time. Check the actual planner for collisions, existing campaigns and protected weekly posts. Show the exact slot, accounts, caption and media revisions, format and disclosure in the scheduling authorization. Obtain explicit approval for that exact operation before any live submission. |
 | 7. Schedule and verify | Use Tarheel's established Metricool media handoff. Persist intent per platform before submission. Independently verify each result against planner records, including date, time, identifiers, media, and [authentic-media disclosure and flag readback](../Publishing-Workflow.md#disclosure-decision-and-readback). Track publication separately when supported by post-level evidence. Preserve the verified platform when the other platform needs reconciliation. |
 | 8. Verify Drive handoff | Use the [approved destination rules](#drive-and-slack). Obtain authorization for the exact file-to-folder manifest. Verify file IDs, the expected files and links in their actual folders, and intended recipient access. |
-| 9. Verify Slack handoff | Obtain separate authorization for the exact [volunteer review reply](../../01-Foundation/Social-Media-Rules.md#slack-review-handoff). Send it under the parent bound at intake. Independently verify one exact reply and record its permalink. Report Slack as pending with the blocker until that evidence exists. |
+| 9. Verify Slack handoff | Obtain separate authorization for the exact [two-link review reply](../../01-Foundation/Social-Media-Rules.md#slack-review-handoff). Send it under the verified parent bound at intake with channel broadcast disabled. Independently verify one exact reply and record its permalink. Report Slack as pending with the blocker until that evidence exists. |
 
 ## Classification and scheduling
 
@@ -40,10 +40,17 @@ Keep automatic courtesy reposts and the one-time `3` → `5` intake trigger inac
 ## Drive and Slack
 
 - Use the verified dog-story Drive folder for approved assets and the work record. Route adopted and foster-fail captions and still graphics to Website Happy Tails, alumni captions and still graphics to Website-Alum, and Rainbow Bridge captions and still graphics to Website Rainbow Bridge. Route by the verified story and handle any additional destination by explicit authorization. Keep internal source history, operational records and supplied clips in their authorized locations.
-- Bind the Slack target to the original request confirmed in Research. The factual story and photo messages can be separate. Record accessible Drive link readbacks before preparing the volunteer reply. The reply includes both full approved captions, each Eastern schedule and planner link, and the approved media link. Verify the exact reply and retain its permalink. Keep Drive and Slack completion separate.
+- Bind the Slack target to the original request confirmed in Research. The factual story and photo messages can be separate. Use the new `volunteer_review_v2` format and verify reviewer access to both Drive files first. The entire reply is two lines in this order. [Local record and connector instructions](Local-Records.md#handoff-receipts-and-restart)
+
+  ```markdown
+  [Approved Facebook and Instagram captions](verified Google Drive story record URL)
+  [Approved image, collage, or clip](verified Google Drive approved media URL)
+  ```
+
+  Keep the full approved captions, Eastern schedule details, verified Metricool planner links, and any authorized partial status in the story record. Keep Drive and Slack completion separate.
 - If a historical reply was verified with a Metricool media link, preserve its actual receipt and report the Drive package on its own evidence. Using a Metricool media link as a fallback for future handoffs requires an owner policy decision. Apply the existing Drive requirement in the meantime.
 - In a scheduling report, show each platform and its verified state separately from Drive and Slack. When schedules are already verified, resume the outstanding Drive or Slack step using its own authorization. Keep the original planner operations and any verified Slack permalink.
-- If a call fails or times out, reconcile the original intent in the affected provider first. Check both scheduled and published records before retrying a missing schedule. For Drive, verify the exact file and folder. For Slack, check the exact parent and reply content. Preserve approved artifacts and all verified receipts. A partial handoff needs separate, scoped authorization, with verified results and unresolved items shown individually.
+- If a call fails or times out, reconcile the original intent in the affected provider first. Check both scheduled and published records before retrying a missing schedule. For Drive, verify the exact file and folder. For Slack, read the full original thread, record a single exact match as the readback, and retry only after a conclusive zero-match result. Hold ambiguous or multiple matches. Preserve approved artifacts and all verified receipts. A partial handoff needs separate, scoped authorization, with verified results and unresolved items shown individually.
 
 ## Records and rollout
 
