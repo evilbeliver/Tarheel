@@ -11,7 +11,7 @@ python3 -B 04-Workflows/dog_story_workflow.py /path/to/story-work-directory --me
 python3 -B 04-Workflows/dog_story_workflow.py /path/to/story-work-directory --approved-copy facebook
 ```
 
-On “try again,” reload the checkpoint for the known work ID or originating Slack parent. Use the saved next action and its exact artifact reference for the affected step. When the owner asks to focus on images, use `--media-only` on that same checkpoint. Add `--asset <candidate-id>` when a specific candidate is in scope. If the story or requested step cannot be identified, resolve that ambiguity before acting. These inspection commands return evidence for the operator and keep the checkpoint revision intact.
+On “try again,” reload the checkpoint for the known work ID or find the record using the original Slack parent permalink. Use the saved next action and its exact artifact reference for the affected step. When the owner asks to focus on images, use `--media-only` on that same checkpoint. Add `--asset <candidate-id>` when a specific candidate is in scope. If the story or requested step cannot be identified, resolve that ambiguity before acting. These inspection commands return evidence for the operator and keep the checkpoint revision intact. [Work-record lookup and manifest generation](../../README.md#run-or-resume-a-local-work-record)
 
 ## Manifest and intake evidence
 

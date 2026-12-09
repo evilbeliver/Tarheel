@@ -57,6 +57,9 @@ node_modules/
 /generated_images/
 /06-Quality/Incidents/
 
+# Restricted live connector reference
+/operator-reference.local.md
+
 # Local test inputs, runners, and rehearsal records
 /04-Workflows/Dog-Stories/Acceptance.md
 /04-Workflows/Dog-Stories/test_slack_handoff.py

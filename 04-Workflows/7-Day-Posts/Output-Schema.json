@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "required": ["schema_version", "work_id", "mode", "timezone", "start_date", "end_date", "days", "archive_ref"],
   "properties": {
-    "schema_version": {"enum": ["1.0", "0.1"]},
+    "schema_version": {"enum": ["1.1", "1.0", "0.1"]},
     "work_id": {"$ref": "#/$defs/text"},
     "mode": {"const": "offline_mock"},
     "timezone": {"const": "America/New_York"},
@@ -29,11 +29,15 @@
       "additionalProperties": false,
       "required": ["status"],
       "properties": {
-        "status": {"enum": ["pending", "blocked", "ready", "submitted_unverified", "retry_ready", "retry_exhausted", "scheduled_verified", "not_applicable"]},
+        "status": {"enum": ["pending", "blocked", "ready", "submitted_unverified", "retry_ready", "retry_exhausted", "scheduled_verified", "published_verified", "not_applicable"]},
         "operation_id": {"$ref": "#/$defs/digest"},
+        "schedule_intent_id": {"$ref": "#/$defs/text"},
         "planner_id": {"$ref": "#/$defs/text"},
         "scheduled_at": {"type": "string", "format": "date-time", "pattern": "T09:30:00-(04|05):00$"},
+        "post_id": {"$ref": "#/$defs/text"},
+        "published_at": {"type": "string", "format": "date-time"},
         "readback_ref": {"$ref": "#/$defs/evidence"},
+        "readback_conflict": {"$ref": "#/$defs/text"},
         "disclosure_plan": {
           "type": "object",
           "required": ["route"],
@@ -56,13 +60,18 @@
       },
       "allOf": [
         {
-          "if": {"properties": {"status": {"enum": ["ready", "submitted_unverified", "retry_ready", "retry_exhausted", "scheduled_verified"]}}},
+          "if": {"properties": {"status": {"enum": ["ready", "submitted_unverified", "retry_ready", "retry_exhausted", "scheduled_verified", "published_verified"]}}},
           "then": {"required": ["operation_id"]}
         },
         {
-          "if": {"properties": {"status": {"const": "scheduled_verified"}}},
+          "if": {"properties": {"status": {"enum": ["scheduled_verified", "published_verified"]}}},
           "then": {"required": ["planner_id", "scheduled_at", "readback_ref"]},
           "else": {"not": {"anyOf": [{"required": ["planner_id"]}, {"required": ["scheduled_at"]}, {"required": ["readback_ref"]}]}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "published_verified"}}},
+          "then": {"required": ["post_id", "published_at"]},
+          "else": {"not": {"anyOf": [{"required": ["post_id"]}, {"required": ["published_at"]}]}}
         }
       ]
     },
@@ -72,7 +81,7 @@
       "required": ["date", "status", "topic", "notes", "platforms"],
       "properties": {
         "date": {"$ref": "#/$defs/date"},
-        "status": {"enum": ["pending", "held", "ready", "schedule_unresolved", "partially_verified", "scheduled_verified", "reserved"]},
+        "status": {"enum": ["pending", "held", "ready", "schedule_unresolved", "partially_verified", "scheduled_verified", "partially_published", "published_verified", "reserved"]},
         "topic": {"type": ["string", "null"], "minLength": 1},
         "notes": {"type": "array", "items": {"$ref": "#/$defs/text"}},
         "image_sha256": {"$ref": "#/$defs/digest"},
@@ -88,7 +97,7 @@
       },
       "allOf": [
         {
-          "if": {"properties": {"status": {"enum": ["ready", "schedule_unresolved", "partially_verified", "scheduled_verified"]}}},
+          "if": {"properties": {"status": {"enum": ["ready", "schedule_unresolved", "partially_verified", "scheduled_verified", "partially_published", "published_verified"]}}},
           "then": {"required": ["image_sha256"], "properties": {"topic": {"$ref": "#/$defs/text"}}}
         },
         {
@@ -97,6 +106,20 @@
             "facebook": {"properties": {"status": {"const": "scheduled_verified"}}},
             "instagram": {"properties": {"status": {"const": "scheduled_verified"}}}
           }}}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "published_verified"}}},
+          "then": {"properties": {"platforms": {"properties": {
+            "facebook": {"properties": {"status": {"const": "published_verified"}}},
+            "instagram": {"properties": {"status": {"const": "published_verified"}}}
+          }}}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "partially_published"}}},
+          "then": {"properties": {"platforms": {"oneOf": [
+            {"properties": {"facebook": {"properties": {"status": {"const": "published_verified"}}}}},
+            {"properties": {"instagram": {"properties": {"status": {"const": "published_verified"}}}}}
+          ]}}}
         },
         {
           "if": {"properties": {"status": {"const": "reserved"}}},

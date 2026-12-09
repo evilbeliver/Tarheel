@@ -20,8 +20,6 @@ CLASSES = {
     "alumni": {"alumni": {"alumni", "adopted"}},
     "rainbow bridge": {"rainbow_bridge": {"deceased"}},
 }
-WEBSITE_ROLES = {"adopted": "website_happy_tails", "foster_fail": "website_happy_tails",
-                 "alumni": "website_alum", "rainbow_bridge": "website_rainbow_bridge"}
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 SLACK_TS = re.compile(r"[0-9]+\.[0-9]+")
 

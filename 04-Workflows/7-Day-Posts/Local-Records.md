@@ -6,7 +6,7 @@ The [weekly coordinator](../weekly_workflow.py) accepts `offline_mock` records a
 
 ## Manifest
 
-Use one JSON object with the following keys. Each reference is `{"path":"relative/file.json","sha256":"<64 lowercase hex characters>"}`. Calculate the digest from the exact file bytes. Preserve each referenced file when saving a new version. Publishing file and record paths in this manifest resolve from the work directory.
+Use one JSON object with the following keys. Each reference is `{"path":"relative/file.json","sha256":"<64 lowercase hex characters>"}`. Use the local work-record tool to find the date range and generate these references from the exact file bytes. Preserve each referenced file when saving a new version. Publishing file and record paths in this manifest resolve from the work directory. [Work-record commands](../../README.md#run-or-resume-a-local-work-record)
 
 | Key | Evidence |
 |---|---|
@@ -25,6 +25,8 @@ Set `work_id` to the weekly ID and `owner` to the owner's actor ID in the truste
 
 ## Checkpoints and recovery
 
-The coordinator validates the seven dates, actor scope, recorded evidence hashes and next steps before writing `state.json`. It retains a digest-bound state snapshot for each checkpoint. To continue a partial schedule, reload the saved record and append an exact planner readback or reconciliation receipt for the unresolved platform. Keep the Publishing record’s historical preflight timestamp for replay. Missing approvals hold the affected step. Stale revisions, changed evidence bytes and conflicting receipts prevent a checkpoint. Keep all referenced files available for replay and archival.
+The coordinator validates the seven dates, actor scope, recorded evidence hashes and next steps before writing `state.json`. It retains a digest-bound state snapshot for each checkpoint. To continue a partial schedule, reload the saved record and append an exact planner readback or reconciliation receipt for the unresolved platform. Keep the Publishing record’s historical preflight timestamp for replay. Missing approvals hold the affected step. Stale revisions, changed evidence bytes and reused receipt IDs with different evidence prevent a checkpoint. Keep all referenced files available for replay and archival.
 
-Keep older weekly intake files with their original manifests. The coordinator accepts v0.1 intake and replays saved v0.1 checkpoints using their saved schema version. The next committed checkpoint and its report use v1.0. [State contract](../Shared/State-Management.md#references-and-updates)
+After independently verifying that a platform went live, append a `published_readback` to that platform's existing operation. Include the matching planner ID, platform post ID and actual publication timestamp in `observed`. The platform report advances to `published_verified` and retains the planner ID and approved schedule slot. The date is `partially_published` while only one platform has verified publication.
+
+Keep older weekly intake files with their original manifests. The coordinator replays saved v0.1 and v1.0 checkpoints using their original rules. New checkpoints and reports use v1.1. When upgrading a checkpoint, the coordinator records how many existing receipts still use the original replay rules. A new conflicting readback preserves the verified schedule and adds a `review_schedule_readback` action. Append a fresh, matching provider readback to resolve the conflict. [State contract](../Shared/State-Management.md#references-and-updates)

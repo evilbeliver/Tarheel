@@ -10,11 +10,12 @@ import sys
 import content_workflow as content
 import image_workflow as image
 import publishing_workflow as publishing
-from workflow_state import SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSIONS, WorkRecord, approval, schedule_state
+from workflow_state import SUPPORTED_SCHEMA_VERSIONS, WorkRecord, approval, schedule_state
 
 
 require = content.require
 PLATFORMS = content.PLATFORMS
+WEEKLY_CHECKPOINT_VERSION = "1.1"
 SCOPE_FIELDS = ("schema_version", "work_id", "mode", "timezone", "start_date", "end_date")
 RECORDS = {"weekly_input", "weekly_plan", "holiday_exclusions", "content", "media", "publishing"}
 
@@ -173,15 +174,15 @@ class WeeklyRun:
             return {"stage": "image_held", "reason": str(exc)}, reference
         return result, reference
 
-    def scheduling(self, day, media):
+    def scheduling(self, day, media, *, protect_readbacks_from):
         if day not in self.publishing_records:
             return {}
         record = self.publishing_records[day]
         refs = self.records["media"]
         require(record["mode"] == "offline_mock" and not any(field in record for field in ("handoff", "trusted_handoff")),
                 "weekly scheduling accepts only offline weekly records")
-        require(all(event["kind"] in {"mock_submit", "schedule_readback", "reconcile"} for event in record["events"]),
-                "weekly scheduling accepts only schedule receipts")
+        require(all(event["kind"] in publishing.PLATFORM_EVENTS for event in record["events"]),
+                "weekly scheduling accepts only platform receipts")
         if not media or media["stage"] != "image_approved":
             require(not record["events"], "preserve and reconcile attempted schedules before changing their approved media")
             return {}
@@ -191,15 +192,24 @@ class WeeklyRun:
             reason = "Both platforms must select the same validated daily image."
             require(not record["events"], reason)
             return {platform: {"stage": "blocked", "attempts": 0, "reason": reason} for platform in PLATFORMS}
-        return publishing.replay_mock(self.workflow, day, record, self.work.root)["platforms"]
+        return publishing.replay_mock(self.workflow, day, record, self.work.root,
+                                      protect_readbacks_from=protect_readbacks_from)["platforms"]
 
-    def project(self, revision, updated_at, *, schema_version=SCHEMA_VERSION):
+    def project(self, revision, updated_at, *, schema_version=WEEKLY_CHECKPOINT_VERSION, legacy_receipt_counts=None):
         content.timestamp(updated_at)
         require(type(revision) is int and revision > 0, "invalid state revision")
-        require(schema_version in SUPPORTED_SCHEMA_VERSIONS, "unsupported workflow checkpoint schema version")
+        require(schema_version in (*SUPPORTED_SCHEMA_VERSIONS, WEEKLY_CHECKPOINT_VERSION),
+                "unsupported workflow checkpoint schema version")
         state = {"schema_version": schema_version, "work_id": self.intake["work_id"], "mode": "offline_mock",
                  "workflow": "weekly", "revision": revision, "updated_at": updated_at,
                  "records": self.records, "subjects": {}}
+        legacy_receipt_counts = legacy_receipt_counts or {}
+        if legacy_receipt_counts:
+            require(schema_version == WEEKLY_CHECKPOINT_VERSION and all(
+                type(count) is int and 0 < count <= len(self.publishing_records.get(day, {}).get("events", ()))
+                for day, count in legacy_receipt_counts.items()
+            ), "invalid legacy publishing receipt counts")
+            state["legacy_receipt_counts"] = legacy_receipt_counts
         report = {**{key: self.intake[key] for key in SCOPE_FIELDS}, "schema_version": schema_version, "days": []}
         summary = self.workflow.status()["subjects"] if self.workflow else {}
         actions = []
@@ -236,7 +246,8 @@ class WeeklyRun:
                 require(not self.publishing_records.get(day, {}).get("events"), "a previously attempted date needs reconciliation before skipping")
                 row.update(status="held", notes=["Skipped at the owner's request."])
             else:
-                self.day_actions(day, current, subject, row, actions)
+                protect_from = legacy_receipt_counts.get(day, 0) if schema_version == WEEKLY_CHECKPOINT_VERSION else None
+                self.day_actions(day, current, subject, row, actions, protect_readbacks_from=protect_from)
             for platform, item in current["items"].items():
                 operation = row["platforms"].setdefault(platform, {"status": "blocked" if row["status"] == "held" else "pending"})
                 steps = subject["platforms"].setdefault(platform, {
@@ -252,7 +263,7 @@ class WeeklyRun:
         report["archive_ref"] = self.work.archive_reference(state)
         return state, report, sorted(actions, key=lambda action: action["step"] != "reconcile_schedule")
 
-    def day_actions(self, day, current, subject, row, actions):
+    def day_actions(self, day, current, subject, row, actions, *, protect_readbacks_from):
         def action(step, **fields):
             actions.append({"date": day, "step": step, **fields})
 
@@ -307,7 +318,7 @@ class WeeklyRun:
                 action("resolve_image", media_ref=reference)
                 return
             row["image_sha256"] = digest
-        operations = self.scheduling(day, media)
+        operations = self.scheduling(day, media, protect_readbacks_from=protect_readbacks_from)
         if media and media["stage"] == "image_approved" and not operations:
             action("schedule_preflight", media_ref=reference)
         for platform, operation in operations.items():
@@ -323,12 +334,20 @@ class WeeklyRun:
                 result["disclosure_verification"] = verification
             if stage != "blocked":
                 result["operation_id"] = operation["operation_id"]
-            if stage == "scheduled_verified":
+            if intent := operation.get("schedule_intent"):
+                result["schedule_intent_id"] = intent["id"]
+            if stage in publishing.VERIFIED:
                 result.update(planner_id=operation["planner_id"], scheduled_at=operation["payload"]["scheduled_at"], readback_ref=ref)
-            if verification and operation.get("verification_issue"):
+            if stage == "published_verified":
+                result.update(post_id=operation["post_id"], published_at=operation["published_at"])
+            if conflict := operation.get("readback_conflict"):
+                result["readback_conflict"] = conflict
+                row["notes"].append(f"{platform.capitalize()}: {conflict}")
+                action("review_schedule_readback", platform=platform, publishing_ref=ref)
+            elif verification and operation.get("verification_issue"):
                 action("review_disclosure", platform=platform, publishing_ref=ref)
                 row["notes"].append(f"{platform.capitalize()}: {operation['verification_issue']}")
-            elif stage != "scheduled_verified":
+            elif stage not in publishing.VERIFIED:
                 next_step = {"submitted_unverified": "reconcile_schedule", "retry_exhausted": "review_retry_limit",
                              "blocked": "schedule_preflight", "ready": "mock_schedule", "retry_ready": "mock_schedule"}[stage]
                 action(next_step, platform=platform, publishing_ref=ref)
@@ -336,9 +355,12 @@ class WeeklyRun:
                     row["notes"].append(f"{platform.capitalize()}: {schedule['reason']}")
         if operations:
             stages = [operation["stage"] for operation in operations.values()]
-            verified = stages.count("scheduled_verified")
-            if verified:
-                row["status"] = "scheduled_verified" if verified == 2 else "partially_verified"
+            published = stages.count("published_verified")
+            queued = stages.count("scheduled_verified")
+            if published:
+                row["status"] = "published_verified" if published == len(PLATFORMS) else "partially_published"
+            elif queued:
+                row["status"] = "scheduled_verified" if queued == len(PLATFORMS) else "partially_verified"
             elif any(stage in {"submitted_unverified", "retry_ready", "retry_exhausted"} for stage in stages):
                 row["status"] = "schedule_unresolved"
             else:
@@ -367,7 +389,8 @@ class WeeklyRun:
 
 def load_run(work, state):
     run = WeeklyRun(work, state["records"])
-    rebuilt, report, actions = run.project(state["revision"], state["updated_at"], schema_version=state["schema_version"])
+    rebuilt, report, actions = run.project(state["revision"], state["updated_at"], schema_version=state["schema_version"],
+                                           legacy_receipt_counts=state.get("legacy_receipt_counts"))
     require(rebuilt == state and work.read(report["archive_ref"]) == state, "checkpoint differs from replayed evidence")
     return run, report, actions
 
@@ -392,10 +415,16 @@ def main():
             require(args.expect_revision == revision - 1, f"expected current revision {revision - 1}")
             manifest = json.loads(work.path(args.manifest).read_bytes())
             run = WeeklyRun(work, manifest)
+            legacy_receipt_counts = None
             if previous:
                 old, _, _ = load_run(work, previous)
                 run.check_successor(old)
-            state, report, actions = run.project(revision, datetime.now(timezone.utc).isoformat())
+                legacy_receipt_counts = previous.get("legacy_receipt_counts")
+                if previous["schema_version"] in SUPPORTED_SCHEMA_VERSIONS:
+                    legacy_receipt_counts = {day: len(record["events"]) for day, record in old.publishing_records.items()
+                                             if record["events"]}
+            state, report, actions = run.project(revision, datetime.now(timezone.utc).isoformat(),
+                                                 legacy_receipt_counts=legacy_receipt_counts)
             work.commit(previous, state)
         print(json.dumps({"revision": revision, "plan": run.plan_for_review(state, report), "report": report,
                           "next_actions": actions}, ensure_ascii=False, indent=2))

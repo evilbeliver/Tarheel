@@ -121,7 +121,7 @@ class DogStoryRun:
         old, new = previous.publishing, self.publishing
         require(new["events"][:len(old["events"])] == old["events"], "publishing and handoff events must be append-only")
         require(new["as_of"] == old["as_of"], "preserve the historical publishing cutoff for attempted work")
-        for platform in {event["platform"] for event in old["events"] if event["kind"] == "mock_submit"}:
+        for platform in {event["platform"] for event in old["events"] if event["kind"] in {"schedule_intent", "mock_submit"}}:
             for key in ("submissions", "preflight", "schedule_authorizations"):
                 require(new[key][platform] == old[key][platform], "an attempted schedule requires its original authorized operation")
             when = old["submissions"][platform]["scheduled_at"]
@@ -231,8 +231,8 @@ class DogStoryRun:
                 holds[platform] = "The availability check is later than the publishing record."
         roles = {"dog_records"}
         story = self.intake["story"]
-        if story in rules.WEBSITE_ROLES:
-            roles.add(rules.WEBSITE_ROLES[story])
+        if destination := publishing.website_destination(story):
+            roles.add(destination)
         requirements = {"thread": self.intake["thread"], "slack_host": self.policy["slack_host"],
                         "folders": {role: self.policy["drive_folders"].get(role) for role in sorted(roles)},
                         "story": {"type": story, "dogs": [dog["name"] for dog in self.brief["dog"]["identities"]
@@ -331,6 +331,8 @@ class DogStoryRun:
             stage = operation["stage"]
             subject["platforms"][platform]["schedule"] = schedule_state(operation, self.publishing, reference, publishing.MAX_ATTEMPTS)
             review["platforms"][platform].update(publishing.platform_snapshot({platform: operation})[platform])
+            if intent := operation.get("schedule_intent"):
+                review["platforms"][platform]["schedule_intent_id"] = intent["id"]
             if operation.get("planner_url"):
                 review["platforms"][platform]["planner_url"] = operation["planner_url"]
             review["platforms"][platform]["evidence_ref"] = reference

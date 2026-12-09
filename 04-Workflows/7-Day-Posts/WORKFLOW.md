@@ -52,4 +52,4 @@ python3 -B 04-Workflows/weekly_workflow.py /path/to/work-directory
 
 ## Live operating requirements
 
-Confirm Tarheel’s established Metricool media upload steps, actual accounts and supported disclosure settings. Obtain separate authorization for the exact approved posts before any live submission.
+Confirm Tarheel’s established Metricool media upload steps, actual accounts and supported disclosure settings using the [live connector reference](../Shared/Operator-Reference.md). Obtain separate authorization for the exact approved posts before any live submission.

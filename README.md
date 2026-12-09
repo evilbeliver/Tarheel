@@ -67,7 +67,18 @@ After a timeout or interruption, check for the original operation in the affecte
 
 ## Run or resume a local work record
 
-Use Python 3.9 or newer on macOS or Linux. From the repository root, assemble a manifest and its digest-bound evidence in an authorized work directory. The record guides list the required JSON files and fields. New weekly intake files use `schema_version: "1.0"`. [Weekly records](04-Workflows/7-Day-Posts/Local-Records.md) · [Dog-story records](04-Workflows/Dog-Stories/Local-Records.md)
+Use Python 3.9 or newer on macOS or Linux. Look up an existing record inside an authorized directory using its exact weekly date range or original Slack parent permalink. Add `--create` for a new record.
+
+```sh
+python3 -B 04-Workflows/work_records.py find-week /path/to/work-records 2026-12-14 2026-12-20
+python3 -B 04-Workflows/work_records.py find-story /path/to/work-records 'https://workspace.slack.com/archives/CHANNEL/pPARENT'
+```
+
+In the returned directory, supply the evidence files and a `paths.json` map with the manifest's keys. Use work-record-relative file paths in place of `{ "path", "sha256" }` references, including the values in `media` and `publishing`. The generator hashes the supplied bytes and writes a new manifest. Use `weekly` or `dog_story` for the workflow. The record guides describe the required inputs and fields. [Weekly records](04-Workflows/7-Day-Posts/Local-Records.md) · [Dog-story records](04-Workflows/Dog-Stories/Local-Records.md)
+
+```sh
+python3 -B 04-Workflows/work_records.py manifest /path/to/week weekly paths.json --output manifest-1.json
+```
 
 Create the first checkpoint with the command for your workflow.
 
@@ -76,7 +87,7 @@ python3 -B 04-Workflows/weekly_workflow.py /path/to/week manifest-1.json --expec
 python3 -B 04-Workflows/dog_story_workflow.py /path/to/story manifest-1.json --expect-revision 0
 ```
 
-To review or resume, run the coordinator with just the work directory. Read `next_actions` for the affected date, platform, or handoff. To checkpoint new evidence, supply the new manifest and the current revision reported by the coordinator. Older `0.1` checkpoints retain their archived bytes and replay under their original schema version. A new commit advances the state to `1.0`.
+To review or resume, run the coordinator with just the work directory. Read `next_actions` for the affected date, platform, or handoff. To checkpoint new evidence, supply the new manifest and the current revision reported by the coordinator. Older checkpoints replay under their saved schema version and keep their archived bytes. New checkpoints use `1.1` for weekly work and `1.0` for dog stories.
 
 ```sh
 python3 -B 04-Workflows/weekly_workflow.py /path/to/week
@@ -89,11 +100,13 @@ Use `--approved-copy instagram` for the Instagram caption and receipt. Keep cred
 
 ## Local testing and artifacts
 
-Generated media in `generated_images/`, incident records in `06-Quality/Incidents/`, and offline test fixtures, runners, and rehearsal results are kept in ignored local paths. If you have the local Slack acceptance runner, run it from the repository root with the command below. It uses synthetic fixtures.
+Run the core regression suite from a fresh clone with Python 3.9 or newer. It uses synthetic evidence and requires no connector credentials.
 
 ```sh
-python3 -B 04-Workflows/Dog-Stories/test_slack_handoff.py
+python3 -B -m unittest discover -s tests -v
 ```
+
+Generated media in `generated_images/`, incident records in `06-Quality/Incidents/`, and extended local test inputs and rehearsal results are stored in ignored local paths.
 
 ## Project guide
 

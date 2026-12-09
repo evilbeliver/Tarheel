@@ -17,7 +17,7 @@ Store one JSON state file per work record in authorized local storage. The [Work
 - Every reference points to a work-record-relative file and its SHA-256 digest. The digest here checks file bytes. A publishing operation ID instead binds the canonical submission payload as defined by the existing [Publishing Workflow](../Publishing-Workflow.md). Keep approval and receipt records with their original revisions.
 - Resolve paths inside the authorized work directory and verify file hashes before replay. Keep credentials, private artifacts, and real work records in authorized storage. Persist immutable artifact versions or copies before updating their references.
 - Use the state revision to reject stale updates. The local writer serializes check-and-replace under a work-record lock and replaces the state atomically after flushing the new file. After interruption, reload the last committed revision and verify references before continuing.
-- New checkpoints use schema version `1.0`. The coordinators replay archived `0.1` checkpoints using their original schema version and digest. The next evidence commit writes a new `1.0` revision with the earlier snapshots and receipts retained.
+- New weekly checkpoints use schema version `1.1`. Dog-story checkpoints use `1.0`. The coordinators replay older checkpoints using their saved rules and digest. The next evidence commit advances the checkpoint while retaining earlier snapshots and receipts.
 - Store per-operation intent and results before returning a new next action. Keep prior receipts in the referenced records. A state summary cannot serve as proof by itself.
 
 ## Backup and restore

@@ -6,6 +6,8 @@ The Publishing Workflow handles scheduling and handoffs after [approved copy](Co
 
 ## Read-only capability verification
 
+This section records the December 6 rehearsal. Use the [live connector reference](Shared/Operator-Reference.md) for current settings and evidence.
+
 | Integration | Verified on December 6, 2026 | Open for live use |
 |---|---|---|
 | Metricool planner | The connected Tarheel Weimaraner Rescue brand uses America/New_York and has Facebook and Instagram configured. A seven-day schedule lookup returned one pending Facebook item and one pending Instagram item, each with platform state. The Instagram planner record exposes `isAiGenerated`. | Confirm the established media upload method, channel and format payloads, and reliable disclosure control and readback for each platform. The available create tool accepts media references. Readable planner settings alone do not verify write behavior. |
@@ -17,22 +19,11 @@ No schedule, upload, or message write was used for the capability check.
 
 ## Publishing inputs
 
-The Publishing Agent uses the Content and Image outputs to validate the work record and replay mock connector receipts. Each operation is reported independently with its source artifacts preserved.
-
-| Scope | Required input |
-|---|---|
-| Work item | Stable work ID and subject, current validated Research status, workflow and date or dog identity, and any outstanding holds. |
-| Platform | Exact approved caption revision and digest, approved file digests with authenticated source references, verified target brand and platform, and intended post format. For a supplied video, carry its separate approval and intended role in the post. |
-| Scheduling | Exact Eastern date and wall time, checked for DST and current schedule conflicts. Weekly uses 9:30 AM Eastern. Use the Foundation’s dog-story slot priorities and approved exceptions. A live submission requires explicit scheduling authorization for the exact payload, targets, and time. |
-| Dog handoff | Verified Drive folder IDs and filenames, approved copy and media, and the exact source Slack channel and parent thread timestamp. Use the Foundation’s story-specific website destinations. |
+The Publishing Agent uses the Content and Image outputs to prepare each platform's exact operation. The publishing record defines the scope, approved copy and media, targets, preflight and receipts. [Publishing record fields](Publishing-Workflow.md#publishing-record) · [Approval gates](Shared/Approval-Gates.md)
 
 ## Execution and recovery contract
 
-1. **Preflight each platform.** Check current Research status, authority, matching copy and media approvals, asset accessibility, destination, format, disclosures, links, privacy, length, timing, and duplicates. Block mandatory failures on the affected item. Return a schedule conflict for review and obtain renewed approval for any changed slot.
-2. **Prepare an immutable submission.** Bind the intended target, time, caption, asset digests and disclosure requirements to a work record operation ID. Start with mocked submission. Live execution uses the verified established Metricool path and the exact authorized payload.
-3. **Verify schedule and publication independently.** Record the planner receipt and returned ID, then check actual per-platform time, status, media and settings against the intended submission. Keep `submitted_unverified`, `scheduled_verified`, and `published_verified` distinct. Publication history must identify the same post. A timeout, missing row, lag, or ambiguous match supplies no duplicate clearance.
-4. **Reconcile before retry.** Inspect actual state after a missing or ambiguous response. Retry only a confirmed missing or failed operation, using the same approved payload. Bound retries and route unresolved matches or settings to human review. Preserve verified Facebook or Instagram successes if the other platform fails.
-5. **Handle required dog-story handoffs.** Verify approved assets and records in the confirmed Drive destinations. Confirm intended recipients can access the returned links. Prepare the originating Slack thread reply from verified results, with partial status where required. Verify the reply in that thread after an authorized send.
+Follow the shared procedure for replay, authorization, independent verification and recovery. Use the dog-story workflow for website destinations, Drive verification, and the reply to the originating Slack parent. [Orchestration](Shared/Orchestration.md) · [Failure recovery](Shared/Failure-Recovery.md) · [Dog-story handoffs](Dog-Stories/WORKFLOW.md#drive-and-slack)
 
 ## Acceptance evidence
 

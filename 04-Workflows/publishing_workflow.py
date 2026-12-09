@@ -21,6 +21,7 @@ from workflow_state import WorkRecord
 EASTERN = ZoneInfo("America/New_York")
 MAX_ATTEMPTS = 3
 VERIFIED = {"scheduled_verified", "published_verified"}
+PLATFORM_EVENTS = {"schedule_intent", "mock_submit", "schedule_readback", "published_readback", "reconcile"}
 VOLUNTEER_REVIEW = "volunteer_review_v1"
 VOLUNTEER_REVIEW_LINKS = "volunteer_review_v2"
 DRIVE_HOSTS = {"drive.google.com", "docs.google.com"}
@@ -73,15 +74,17 @@ def approved_media(workflow, subject, configs, base):
     return result
 
 
+def website_destination(story):
+    return WEBSITE_DESTINATIONS.get("adopted" if story == "foster_fail" else story)
+
+
 def required_destinations(brief, scope):
+    """Retain the historical standalone replay's status and prefix routing."""
     dog = brief["dog"]
-    story = scope["story"]
-    kinds = {"dog_records"}
-    for value in (dog["status"], story):
-        if value in WEBSITE_DESTINATIONS:
-            kinds.add(WEBSITE_DESTINATIONS[value])
-    if dog["channel_prefix"] == "5" or story == "foster_fail":
-        kinds.add("website_happy_tails")
+    kinds = {"dog_records", website_destination(scope["story"]), WEBSITE_DESTINATIONS.get(dog["status"])}
+    if dog["channel_prefix"] == "5":
+        kinds.add(WEBSITE_DESTINATIONS["adopted"])
+    kinds.discard(None)
     return kinds
 
 
@@ -315,19 +318,46 @@ def check_disclosure_readback(operation, observed, kind):
     require(route != "ai_flag" or result["status"] == "verified", "AI-generated media flag readback is unverified")
 
 
-def apply_platform(operation, event, *, protect_verified=False):
+def apply_platform(operation, event, *, preflight_at=None, protect_verified=False, report_verified_conflict=False):
     require(event.get("operation_id") == operation.get("operation_id") and operation.get("operation_id"),
             "receipt belongs to a different platform operation")
     require(event.get("evidence_id"), "mock receipt requires an evidence reference")
     stage, kind = operation["stage"], event["kind"]
-    if kind == "mock_submit":
+    intent = operation.get("schedule_intent")
+    if kind == "schedule_intent":
         require(stage in {"ready", "retry_ready"} and operation["attempts"] < MAX_ATTEMPTS,
-                "submission is blocked, already recorded, or exhausted")
+                "schedule intent is blocked, already outstanding or verified, or exhausted")
+        at = aware(event["at"])
+        earliest = aware(preflight_at)
+        if intent:
+            earliest = aware(operation["receipts"][-1]["at"])
+        require(earliest <= at < aware(operation["payload"]["scheduled_at"]),
+                "schedule intent must follow preflight or reconciliation and precede the approved slot")
+        operation.update(schedule_intent=deepcopy(event), attempts=operation["attempts"] + 1,
+                         stage="submitted_unverified")
+        operation.pop("submission_outcome", None)
+        operation.pop("verification_issue", None)
+        operation["receipts"].append(deepcopy(event))
+        return
+    if intent:
+        require(event.get("intent_id") == intent["id"], "receipt must match the schedule intent")
+        require(aware(event["at"]) >= aware(operation["receipts"][-1]["at"]),
+                "schedule receipt predates the preceding evidence for this intent")
+    if kind == "mock_submit":
+        if intent:
+            require(stage == "submitted_unverified" and "submission_outcome" not in operation,
+                    "an outstanding schedule intent can record its submission outcome once")
+        else:
+            require(stage in {"ready", "retry_ready"} and operation["attempts"] < MAX_ATTEMPTS,
+                    "submission is blocked, already recorded, or exhausted")
         require(event["outcome"] in {"accepted", "timeout", "failed"}, "invalid mock submission result")
         if event["outcome"] == "accepted":
             require(event.get("planner_id"), "accepted receipt requires a planner ID")
             operation["planner_id"] = event["planner_id"]
-        operation["attempts"] += 1
+        if intent:
+            operation["submission_outcome"] = event["outcome"]
+        else:
+            operation["attempts"] += 1
         operation["stage"] = "submitted_unverified"
     elif kind == "reconcile":
         require(stage == "submitted_unverified", "only an unresolved submission can be reconciled")
@@ -341,22 +371,33 @@ def apply_platform(operation, event, *, protect_verified=False):
     else:
         require(stage in {"submitted_unverified", "scheduled_verified"},
                 "readback requires a submitted operation and cannot replace a verified publication")
+        preserve_verified = report_verified_conflict and stage in VERIFIED
         try:
             observed = compare_readback(operation, event)
         except WorkflowError as exc:
             if protect_verified and stage in VERIFIED:
                 raise
-            operation["verification_issue"] = str(exc)
-            if kind == "schedule_readback":
-                operation["stage"] = "submitted_unverified"
+            if preserve_verified:
+                operation["readback_conflict"] = str(exc)
+            else:
+                operation["verification_issue"] = str(exc)
+                if kind == "schedule_readback":
+                    operation["stage"] = "submitted_unverified"
             operation["receipts"].append(deepcopy(event))
             return
+        disclosure = operation.copy() if preserve_verified else operation
         try:
-            check_disclosure_readback(operation, observed, kind)
+            check_disclosure_readback(disclosure, observed, kind)
         except WorkflowError as exc:
-            operation["verification_issue"] = str(exc)
+            if preserve_verified:
+                operation["readback_conflict"] = str(exc)
+            else:
+                operation["verification_issue"] = str(exc)
             operation["receipts"].append(deepcopy(event))
             return
+        if "disclosure_verification" in disclosure:
+            operation["disclosure_verification"] = disclosure["disclosure_verification"]
+        operation.pop("readback_conflict", None)
         operation.pop("verification_issue", None)
         operation["planner_id"] = observed["planner_id"]
         planner_url = observed.get("planner_url")
@@ -366,6 +407,7 @@ def apply_platform(operation, event, *, protect_verified=False):
             operation["stage"] = "scheduled_verified"
         else:
             operation["post_id"] = observed["post_id"]
+            operation["published_at"] = observed["published_at"]
             operation["stage"] = "published_verified"
     operation["receipts"].append(deepcopy(event))
 
@@ -666,7 +708,8 @@ class HandoffAttempts:
             return {key: value for key, value in operation.items() if key != "candidate"}
 
 
-def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff_requirements=None):
+def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff_requirements=None,
+                protect_readbacks_from=None):
     operations, media, asset_errors = preflight(workflow, subject, record, base, platform_holds=platform_holds)
     seen = {}
     handoff = None
@@ -681,7 +724,7 @@ def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff
             return candidate["operation_id"] == current_plan().get("operation_id")
         return candidate["plan"]["platforms"] == platform_snapshot(operations)
 
-    for event in record["events"]:
+    for index, event in enumerate(record["events"]):
         key, digest = event["id"], content_digest(event)
         require(key, "receipt event ID is required")
         if key in seen:
@@ -689,8 +732,10 @@ def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff
             continue
         seen[key] = digest
         kind = event["kind"]
-        if kind in {"mock_submit", "schedule_readback", "published_readback", "reconcile"}:
-            apply_platform(operations[event["platform"]], event, protect_verified=attempts is not None)
+        if kind in PLATFORM_EVENTS:
+            apply_platform(operations[event["platform"]], event, preflight_at=record["as_of"],
+                           protect_verified=attempts is not None,
+                           report_verified_conflict=protect_readbacks_from is not None and index >= protect_readbacks_from)
         elif attempts is not None and kind in {"drive_intent", "slack_intent"}:
             target = kind.split("_")[0]
             actors = record["trusted_handoff"]["actors"]

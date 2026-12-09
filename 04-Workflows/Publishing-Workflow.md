@@ -27,9 +27,9 @@ A ready operation supplies the exact copy, asset hashes, target account, disclos
 
 ## Tarheel connector recovery
 
-The Colt pilot used the existing Metricool connector with direct attachment of the approved local collage for both platforms. Before an authorized dog-story submission, check the connector for the intended brand and accounts, verify the approved local media bytes, and obtain the exact approved copy and receipts from the [dog-story record](Dog-Stories/Local-Records.md#handoff-receipts-and-restart). If a prerequisite is unavailable, report the affected platform or shared artifact and retain the saved approvals.
+Use the [live connector reference](Shared/Operator-Reference.md) to confirm the established upload path, brand, accounts and supported settings. Before an authorized dog-story submission, verify the approved local media bytes and obtain the exact approved copy and receipts from the [dog-story record](Dog-Stories/Local-Records.md#handoff-receipts-and-restart). If a prerequisite is unavailable, report the affected platform or shared artifact and retain the saved approvals.
 
-After an ambiguous submission, reconcile the recorded operation against the planner and publication history before retrying. Preserve each verified platform result. Retry only a confirmed absent operation with a clear slot, within the existing attempt budget and with the same approved caption, file, and schedule. [Shared recovery rules](Shared/Failure-Recovery.md#reconciliation-and-retry)
+Before calling Metricool, checkpoint a `schedule_intent` for the ready platform operation and confirm the checkpoint succeeded. After an interruption, reconcile the saved intent against the planner and publication history even if the response is missing. Preserve each verified platform result. Retry only a confirmed absent operation with a clear slot, within the existing attempt budget and with the same approved caption, file, and schedule. Checkpoint a new intent before each retry. [Shared recovery rules](Shared/Failure-Recovery.md#reconciliation-and-retry)
 
 ## Disclosure decision and readback
 
@@ -47,7 +47,8 @@ Record schedule and disclosure states separately for each platform. The Colt pil
 
 ## Mock receipt handling
 
-- `mock_submit` records `accepted`, `failed`, or `timeout`. An accepted receipt names the planner ID. All outcomes require independent readback or reconciliation.
+- `schedule_intent` records `id`, `platform`, `operation_id`, `evidence_id`, and `at` after preflight and before the platform call. It counts one attempt and leaves the platform awaiting reconciliation on restart. Include its `id` as `intent_id` and an evidence timestamp `at` on subsequent platform receipts. A matching readback can resolve an intent even when the submission outcome is missing.
+- `mock_submit` records `accepted`, `failed`, or `timeout`. An accepted receipt names the planner ID. All outcomes require independent readback or reconciliation. Historical mock records can replay their original receipts directly.
 - `schedule_readback` and `published_readback` compare one reported match with the intended platform, account, caption, media, format, and disclosure. Schedule verification checks the intended time and planner ID. For dog-story review, carry the actual verified Metricool deep link as `observed.planner_url`. Publication verification also requires an actual post ID and publication time. Save mismatches as unresolved evidence for that platform.
 - `reconcile` records `missing`, `failed`, or `ambiguous`. Retry only when both the schedule and publication records were checked, there is no match, and the slot is clear. The attempt limit is three per operation. An exact event replay is idempotent.
 - `drive_readback` binds the reported folder and file manifest, content digests, actual links, recipient access, and scoped approval to its operation. Keep the operational record in the dog-record destination. Website destinations receive the verified copy and approved still imagery. For new dog-story handoffs, `handoff.review_format: "volunteer_review_v2"` binds the digest to the canonical JSON `plan.record_content`, which includes the approved captions and verified platform schedules and planner links. Historical formats use the canonical platform snapshot for their record digest.
