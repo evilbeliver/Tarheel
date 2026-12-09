@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 
 from content_workflow import require
@@ -62,11 +63,35 @@ class WorkRecord:
     def reference(self, name):
         return {"path": name, "sha256": sha256(self.path(name).read_bytes()).hexdigest()}
 
+    def retained_path(self, reference):
+        digest = reference["sha256"]
+        require(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest), "invalid evidence digest")
+        name = self.path(reference["path"]).name
+        return self.path(f".approved/{digest}/{name}")
+
+    def evidence_path(self, reference):
+        path = self.path(reference["path"])
+        if path.exists():
+            return path
+        retained = self.retained_path(reference)
+        if retained.is_file():
+            return retained
+        raise FileNotFoundError(f"evidence file is missing from the work record: {reference['path']}")
+
     def bytes(self, reference):
         require(isinstance(reference, dict) and reference.keys() == {"path", "sha256"}, "invalid evidence reference")
-        data = self.path(reference["path"]).read_bytes()
+        data = self.evidence_path(reference).read_bytes()
         require(sha256(data).hexdigest() == reference["sha256"], f"evidence digest differs for {reference['path']}")
         return data
+
+    def retain(self, reference):
+        data = self.bytes(reference)
+        target = self.retained_path(reference)
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if target.exists():
+            require(target.read_bytes() == data, f"retained approved evidence differs for {reference['path']}")
+        else:
+            self._replace(target, data)
 
     def read(self, reference):
         return json.loads(self.bytes(reference))

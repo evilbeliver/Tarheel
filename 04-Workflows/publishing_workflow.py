@@ -57,15 +57,20 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def approved_media(workflow, subject, configs, base):
+def approved_media(workflow, subject, configs, base, *, references=None):
     work = WorkRecord(base)
+    references = references or {}
+
+    def media_path(path):
+        return work.evidence_path(references[path]) if path in references else work.path(path)
+
     result = {}
     for name, config in configs.items():
-        record = read_json(work.path(config["record"]))
+        record = read_json(media_path(config["record"]))
         video = record["candidate"]["origin"] == "authentic_video"
         request = build_request(workflow, subject, "video" if video else "image")
-        originals = {key: work.path(path) for key, path in config.get("originals", {}).items()}
-        checked = evaluate(workflow, request, record, work.path(config["file"]), originals)
+        originals = {key: media_path(path) for key, path in config.get("originals", {}).items()}
+        checked = evaluate(workflow, request, record, media_path(config["file"]), originals)
         require(checked["stage"] == ("video_approved" if video else "image_approved"),
                 f"{name} has no current media approval")
         result[name] = {"kind": "video" if video else "image", "candidate_digest": checked["candidate_digest"],
@@ -218,7 +223,7 @@ def plan_operation(payload):
             "stage": "blocked", "attempts": 0, "receipts": []}
 
 
-def preflight(workflow, subject, record, base, *, platform_holds=None):
+def preflight(workflow, subject, record, base, *, platform_holds=None, media_references=None):
     require(record["mode"] == "offline_mock", "this runner accepts offline mock records only")
     as_of = aware(record["as_of"])
     status = workflow.status()["subjects"][subject]
@@ -236,7 +241,7 @@ def preflight(workflow, subject, record, base, *, platform_holds=None):
     asset_errors = {}
     for name, asset in record["media"].items():
         try:
-            media.update(approved_media(workflow, subject, {name: asset}, base))
+            media.update(approved_media(workflow, subject, {name: asset}, base, references=media_references))
         except (OSError, KeyError, TypeError, ValueError) as exc:
             asset_errors[name] = str(exc)
     operations = {}
@@ -588,8 +593,7 @@ def slack_preview(handoff, operations=None):
                                                for op in platforms.values()) else "SCHEDULED & VERIFIED"
     if plan.get("review_format") == VOLUNTEER_REVIEW_LINKS:
         story, media = review_drive_files(plan, observed_drive_files(receipt["files"]))
-        text = (f"[Approved Facebook and Instagram captions]({story['link']})\n"
-                f"[Approved image, collage, or clip]({media['link']})")
+        text = two_link_message(story["link"], media["link"])
         thread = plan["thread"]
         return {"status": status, "review_format": VOLUNTEER_REVIEW_LINKS, "thread": thread,
                 "drive_operation_id": handoff["operation_id"], "text": text,
@@ -627,6 +631,11 @@ def slack_preview(handoff, operations=None):
     return preview
 
 
+def two_link_message(captions, image):
+    return (f"[Approved Facebook and Instagram captions]({captions})\n"
+            f"[Approved image, collage, or clip]({image})")
+
+
 def verify_review_reply(event, preview, plan):
     require(type(event.get("match_count")) is int and event["match_count"] == 1
             and event.get("observed_text") == preview["text"],
@@ -636,11 +645,14 @@ def verify_review_reply(event, preview, plan):
     reply_id = event["reply_id"]
     require(isinstance(reply_id, str) and re.fullmatch(r"[0-9]+\.[0-9]+", reply_id)
             and reply_id != preview["thread"]["parent_ts"], "Slack review needs the actual reply timestamp")
-    permalink = event.get("reply_permalink")
-    hosts = {"app.slack.com", plan.get("slack_host")}
-    require(https_link(permalink, hosts) and urlsplit(permalink).path ==
-            f"/archives/{preview['thread']['channel_id']}/p{reply_id.replace('.', '')}",
+    require(slack_message_link(event.get("reply_permalink"), preview["thread"]["channel_id"], reply_id, plan.get("slack_host")),
             "Slack reply permalink must identify the verified reply in the originating channel")
+
+
+def slack_message_link(permalink, channel, timestamp, host):
+    return (isinstance(timestamp, str) and re.fullmatch(r"[0-9]+\.[0-9]+", timestamp)
+            and https_link(permalink, {"app.slack.com", host})
+            and urlsplit(permalink).path == f"/archives/{channel}/p{timestamp.replace('.', '')}")
 
 
 class HandoffAttempts:
@@ -679,7 +691,11 @@ class HandoffAttempts:
         require(outcome in {"ambiguous", "missing", "partial"}, "unknown handoff reconciliation outcome")
         plan = operation["candidate"]["plan"]
         if target == "slack":
-            require(thread_equal(event.get("thread"), plan["thread"]), "Slack reconciliation must cover the original parent")
+            if "channel_id" in plan:
+                require(event.get("channel_id") == plan["channel_id"] and event.get("thread_ts") is None,
+                        "Slack reconciliation must cover the approved website channel")
+            else:
+                require(thread_equal(event.get("thread"), plan["thread"]), "Slack reconciliation must cover the original parent")
         else:
             require(event.get("folders") == plan["folders"], "Drive reconciliation must cover the approved folders")
         if outcome != "ambiguous":
@@ -723,8 +739,9 @@ class HandoffAttempts:
 
 
 def replay_mock(workflow, subject, record, base, *, platform_holds=None, handoff_requirements=None,
-                protect_readbacks_from=None):
-    operations, media, asset_errors = preflight(workflow, subject, record, base, platform_holds=platform_holds)
+                protect_readbacks_from=None, media_references=None):
+    operations, media, asset_errors = preflight(workflow, subject, record, base, platform_holds=platform_holds,
+                                               media_references=media_references)
     seen = {}
     handoff = None
     previous_handoffs = []

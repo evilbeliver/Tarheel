@@ -111,7 +111,9 @@
           "additionalProperties": {"$ref": "#/$defs/media"}
         },
         "drive": {"$ref": "#/$defs/handoff"},
-        "slack": {"$ref": "#/$defs/handoff"}
+        "slack": {"$ref": "#/$defs/handoff"},
+        "website_slack": {"$ref": "#/$defs/handoff"},
+        "website_drive": {"$ref": "#/$defs/handoff"}
       }
     },
     "platform": {

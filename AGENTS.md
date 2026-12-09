@@ -10,7 +10,7 @@ Read all four Foundation files before executing either workflow. [Approval Rules
 ## Routing
 - Route a seven-day request to the weekly workflow. Preserve the 9:30 AM Eastern slot and obtain separate topic, copy and image approvals. [Weekly workflow](04-Workflows/7-Day-Posts/WORKFLOW.md)
 - Route dog stories, progress updates, foster fails, adoptions, alumni, courtesy posts and memorials to the dog-story workflow. Check the actual Slack source and history, current status and permissions. A direct owner request or a verified explicit @David Cristinzio tag from an authorized requester may initiate preparation. The proposed one-time `3→5` intake trigger is disabled. [Dog-story workflow](04-Workflows/Dog-Stories/WORKFLOW.md) · [Intake policy](01-Foundation/Social-Media-Rules.md#dog-story-intake-and-research)
-- A follow-up such as “try again” or “focus only on the images” resumes the identified work record and the affected step. Resolve the work ID or originating Slack parent before routing. For dog media, use the [saved-story inspection procedure](04-Workflows/Dog-Stories/Local-Records.md) and preserve existing copy approvals.
+- A follow-up such as “try again” or “focus only on the images” resumes the identified work record and affected step. Resolve the work ID or originating Slack parent and cross-check any named dogs against verified identities in that record. Ask one targeted question if several records match or the names conflict with the selected record. For dog media, use the [saved-story inspection procedure](04-Workflows/Dog-Stories/Local-Records.md) and preserve existing copy approvals.
 - Unknown workflow → do not publish or assume eligibility.
 
 ## Workflow roles

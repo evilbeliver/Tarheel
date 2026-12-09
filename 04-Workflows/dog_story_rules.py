@@ -144,6 +144,13 @@ def check_photo_recovery(brief, previous):
         old = earlier.get("retrieval", {})
         source_id = retrieval.get("message_source_id")
         file_id = retrieval.get("slack_file_id")
+        access = retrieval.get("access_request")
+        if access is not None:
+            require(source_id and access.get("request_id") and access.get("evidence_id")
+                    and access.get("status") in {"pending", "expired", "granted"},
+                    "record the Slack access request and its disposition for the exact attachment")
+        if old.get("access_request", {}).get("status") == "expired":
+            require(access == old["access_request"], "preserve the expired Slack access request as recovery evidence")
         if old.get("message_source_id"):
             require((source_id, file_id) == (old["message_source_id"], old.get("slack_file_id")),
                     "Slack recovery must keep the original file ID and source message")
@@ -155,8 +162,12 @@ def check_photo_recovery(brief, previous):
                     "Slack attachment must identify its exact verified photo source message and file ID")
             if retrieval.get("route") == "signed_in_slack":
                 failure = retrieval.get("connector_failure", {})
-                require(failure.get("evidence_id") and failure.get("reason"),
-                        "signed-in Slack recovery needs the connector failure evidence")
+                if access and access["status"] == "expired":
+                    require(retrieval.get("signed_in_access_evidence_id"),
+                            "signed-in Slack recovery after expiration needs separate existing access evidence")
+                else:
+                    require(failure.get("evidence_id") and failure.get("reason"),
+                            "signed-in Slack recovery needs the connector failure evidence")
             if retrieval.get("stage") == "visually_verified":
                 require(re.fullmatch(r"[0-9a-f]{64}", photo.get("sha256") or ""),
                         "verified Slack original must record its SHA-256")
@@ -204,6 +215,9 @@ def latest_schedule_decisions(records, intake, owner, cutoff):
                 and scope["work_id"] == intake["work_id"] and scope["intake_event_id"] == intake["event_id"]
                 and platform in intake["platforms"] and at <= cutoff and at < publishing.eastern(scope["scheduled_at"]),
                 "schedule decision must bind the owner, intake, platform and exact future Eastern slot")
+        if "operation_digest" in receipt:
+            require(isinstance(receipt["operation_digest"], str) and re.fullmatch(r"[0-9a-f]{64}", receipt["operation_digest"]),
+                    "owner confirmation must identify the exact approved scheduling payload")
         prior = latest.get(platform)
         require(not prior or at > publishing.aware(prior["at"]), "owner schedule decisions must be in time order per platform")
         latest[platform] = receipt
@@ -217,6 +231,8 @@ def slot_hold(slot, when, platform, intake, policy, brief, wanted=None, *, decis
         if wanted is not None and wanted.get("owner_schedule_evidence_id") != decision["evidence_id"]:
             return "Bind the submission to the latest owner schedule decision."
     if not slot or not slot.get("evidence_id") or slot.get("planner_checked") is not True or slot.get("clear") is not True:
+        if slot and slot.get("planner_checked") is True and slot.get("evidence_id") and slot.get("conflict_reason"):
+            return slot["conflict_reason"]
         return "Planner evidence for this slot and platform is missing or shows a conflict."
     if publishing.aware(slot["checked_at"]) < publishing.aware(brief["as_of"]):
         return "Slot evidence predates the current Research revision."

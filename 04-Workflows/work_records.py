@@ -10,6 +10,8 @@ import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qs, urlsplit
 
+import content_workflow as content
+import dog_story_rules as dogs
 import dog_story_workflow
 import weekly_workflow
 from content_workflow import require
@@ -39,10 +41,7 @@ def story_key(permalink):
     return f"dog-{link.netloc.lower()}-{channel}-{timestamp}"
 
 
-def find_record(root, workflow, key, *, create=False):
-    root = WorkRecord(root).root
-    preferred = root / key
-    matches = []
+def saved_records(root, workflow):
     for item in sorted(root.iterdir()):
         if item.is_symlink() or not item.is_dir() or not (item / "state.json").exists():
             continue
@@ -52,10 +51,18 @@ def find_record(root, workflow, key, *, create=False):
             continue
         intake = work.read(state["records"][INTAKE[workflow]])
         require(intake["work_id"] == state["work_id"], f"checkpoint intake has a different work ID in {item}")
+        yield work, state, intake
+
+
+def find_record(root, workflow, key, *, create=False):
+    root = WorkRecord(root).root
+    preferred = root / key
+    matches = []
+    for work, _, intake in saved_records(root, workflow):
         current = (week_key(intake["start_date"], intake["end_date"]) if workflow == "weekly"
                    else story_key(intake["permalink"]))
         if current == key:
-            matches.append(item)
+            matches.append(work.root)
     require(len(matches) <= 1, f"multiple checkpoints match this request: {', '.join(str(path) for path in matches)}")
     if matches:
         return matches[0]
@@ -65,6 +72,41 @@ def find_record(root, workflow, key, *, create=False):
         preferred.mkdir(mode=0o700, exist_ok=True)
     require(preferred.is_dir(), f"work record not found: {preferred}")
     return preferred
+
+
+def find_story(root, identifier, names, *, create=False):
+    parent = story_key(identifier) if identifier and "://" in identifier else None
+    require(identifier or names, "provide a work ID, original Slack parent permalink or verified dog names")
+    require(not create or (parent and not names), "create a story directory using its original Slack parent permalink")
+    if parent and not names:
+        return find_record(root, "dog_story", parent, create=create)
+
+    def normalized(name):
+        return " ".join(name.casefold().split()).removeprefix("alum ")
+
+    requested = {normalized(name) for name in names}
+    require("" not in requested, "provide complete dog names")
+    matches = []
+    for work, state, intake in saved_records(WorkRecord(root).root, "dog_story"):
+        if parent and story_key(intake["permalink"]) != parent:
+            continue
+        if identifier and not parent and identifier != intake["work_id"]:
+            continue
+        if requested:
+            ledger = work.read(state["records"]["content"])
+            policy = work.read(state["records"]["dog_policy"])
+            subject = dogs.check_intake(intake, policy, ledger)
+            brief = content.replay(ledger).current_research(subject)
+            if dogs.research_hold(brief, intake, policy):
+                continue
+            verified = {normalized(dog["name"]) for dog in brief["dog"]["identities"] if dog["id"] in intake["dog_ids"]}
+            if not requested <= verified:
+                continue
+        matches.append((work.root, intake["work_id"], intake["permalink"]))
+    require(bool(matches), "no saved story matches the requested work ID, original parent and verified dog names")
+    labels = ", ".join(f"{record} ({permalink})" for _, record, permalink in matches)
+    require(len(matches) == 1, f"multiple checkpoints match this request. Which saved story should resume: {labels}?")
+    return matches[0][0]
 
 
 def build_manifest(work, workflow, evidence_name):
@@ -89,9 +131,10 @@ def main():
     weekly.add_argument("start")
     weekly.add_argument("end")
     weekly.add_argument("--create", action="store_true")
-    dog = commands.add_parser("find-story", help="find a dog record by its original Slack parent")
+    dog = commands.add_parser("find-story", help="find a dog record by work ID, original Slack parent or verified names")
     dog.add_argument("root", type=Path, help="authorized directory containing work records")
-    dog.add_argument("permalink")
+    dog.add_argument("identifier", nargs="?", help="work ID or original Slack parent permalink")
+    dog.add_argument("--dog", action="append", default=[], help="named dog to verify against the saved story; repeat as needed")
     dog.add_argument("--create", action="store_true")
     manifest = commands.add_parser("manifest", help="hash the local paths in an evidence map")
     manifest.add_argument("directory", type=Path)
@@ -103,7 +146,7 @@ def main():
         if args.command == "find-week":
             print(find_record(args.root, "weekly", week_key(args.start, args.end), create=args.create))
         elif args.command == "find-story":
-            print(find_record(args.root, "dog_story", story_key(args.permalink), create=args.create))
+            print(find_story(args.root, args.identifier, args.dog, create=args.create))
         else:
             work = WorkRecord(args.directory)
             payload = json_bytes(build_manifest(work, args.workflow, args.evidence))
