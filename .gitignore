@@ -53,7 +53,14 @@ venv/
 # Node (if tooling is added later)
 node_modules/
 
-# Local test inputs, runners, and results
+# Local media output and incident records
+/generated_images/
+/06-Quality/Incidents/
+
+# Local test inputs, runners, and rehearsal records
+/04-Workflows/Dog-Stories/Acceptance.md
+/04-Workflows/Dog-Stories/test_slack_handoff.py
+/06-Quality/Operational-Readiness.md
 /06-Quality/Test-Cases/
 /06-Quality/Research-Agent-Fixtures.md
 /06-Quality/Research-Agent-Dry-Run.md

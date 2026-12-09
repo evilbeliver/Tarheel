@@ -85,13 +85,15 @@ python3 -B 04-Workflows/dog_story_workflow.py /path/to/story --media-only
 python3 -B 04-Workflows/dog_story_workflow.py /path/to/story --approved-copy facebook
 ```
 
-Use `--approved-copy instagram` for the Instagram caption and receipt. Keep credentials, private source evidence, and media in authorized storage. The tracked Slack acceptance tests use synthetic fixtures and run from a fresh checkout.
+Use `--approved-copy instagram` for the Instagram caption and receipt. Keep credentials, private source evidence, and media in authorized storage. See the [backup and restore procedure](04-Workflows/Shared/State-Management.md#backup-and-restore) for saved work records.
+
+## Local testing and artifacts
+
+Generated media in `generated_images/`, incident records in `06-Quality/Incidents/`, and offline test fixtures, runners, and rehearsal results are kept in ignored local paths. If you have the local Slack acceptance runner, run it from the repository root with the command below. It uses synthetic fixtures.
 
 ```sh
 python3 -B 04-Workflows/Dog-Stories/test_slack_handoff.py
 ```
-
-[Dog-story acceptance cases](04-Workflows/Dog-Stories/Acceptance.md) · [Operational readiness and restore evidence](06-Quality/Operational-Readiness.md)
 
 ## Project guide
 

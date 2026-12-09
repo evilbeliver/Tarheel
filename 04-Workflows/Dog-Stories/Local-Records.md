@@ -2,7 +2,7 @@
 
 Version 1.0 · Local evidence and checkpoint guide
 
-The coordinator replays supplied evidence in `offline_mock` mode and keeps digest-bound checkpoints. Use one authorized local work directory per intake event. The intake event ID and originating parent stay fixed. Reopening the same manifest returns the saved checkpoint. New evidence goes in new files and advances the last reported revision. The command performs local file operations. Slack collection, writing, critique, rendering media and readbacks are supplied as records. [Checkpoint compatibility](../Shared/State-Management.md#references-and-updates) · [Acceptance record](Acceptance.md)
+The coordinator replays supplied evidence in `offline_mock` mode and keeps digest-bound checkpoints. Use one authorized local work directory per intake event. The intake event ID and originating parent stay fixed. Reopening the same manifest returns the saved checkpoint. New evidence goes in new files and advances the last reported revision. The command performs local file operations. Slack collection, writing, critique, rendering media and readbacks are supplied as records. [Checkpoint compatibility](../Shared/State-Management.md#references-and-updates)
 
 ```sh
 python3 -B 04-Workflows/dog_story_workflow.py /path/to/story-work-directory manifest-1.json --expect-revision 0

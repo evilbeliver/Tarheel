@@ -2,7 +2,7 @@
 
 Version 1.0 · Reference ID `dog-story-collage-v1`
 
-Use this optional layout for an authentic dog story when two or more distinct, authorized photos support the update. The reference captures the visual treatment documented in the [Colt pilot review](../../06-Quality/Incidents/2026-12-07-Colt-Approved-Copy-Handoff.md).
+Use this optional layout for an authentic dog story when two or more distinct, authorized photos support the update.
 
 - Use a square green canvas, restrained gold borders, and a short cream headline drawn from verified story details. Keep the headline clear of the photos and legible at feed size.
 - Give the strongest photo the largest panel. Adapt the remaining panels to the usable photos. For a two-photo story, compose a lead and a supporting panel and give both dogs' features room to breathe.

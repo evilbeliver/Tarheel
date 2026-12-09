@@ -57,4 +57,4 @@ Store the brief and revisions with the associated work record. Record missing ev
 
 ## Review and rollout
 
-Check that every fact traces to a source, every date is accounted for, and every block or missing check has an affected scope. Review the brief for privacy leakage and unauthorized actions. Compare hard-check outcomes in repeated dry runs. Wording can vary. Before any live use, run approved examples and negative fixtures, record independent critique and actual results, and verify authorized source access. The first synthetic dry run is recorded in [Research Agent dry run](../06-Quality/Research-Agent-Dry-Run.md).
+Check that every fact traces to a source, every date is accounted for, and every block or missing check has an affected scope. Review the brief for privacy leakage and unauthorized actions. Compare hard-check outcomes in repeated dry runs. Wording can vary. Before any live use, run approved examples and negative fixtures, record independent critique and actual results, and verify authorized source access. The first synthetic dry run is recorded locally in `06-Quality/Research-Agent-Dry-Run.md`.

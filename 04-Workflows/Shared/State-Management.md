@@ -20,6 +20,10 @@ Store one JSON state file per work record in authorized local storage. The [Work
 - New checkpoints use schema version `1.0`. The coordinators replay archived `0.1` checkpoints using their original schema version and digest. The next evidence commit writes a new `1.0` revision with the earlier snapshots and receipts retained.
 - Store per-operation intent and results before returning a new next action. Keep prior receipts in the referenced records. A state summary cannot serve as proof by itself.
 
+## Backup and restore
+
+Keep each authorized backup outside the live work directory. Include the latest `state.json`, the matching archived checkpoint, referenced inputs, evidence files, approval records, and original and approved media. Keep restricted records in authorized storage. Restore to a separate directory and inspect it through the corresponding coordinator. Compare the revision, receipts, and pending actions before resuming. Reconcile any uncertain external operation before retrying.
+
 ## Invariants checked by the planner
 
 Schema validation checks required fields, state values, digest syntax, and evidence prerequisites on individual entries. The planner also verifies file hashes, subject and platform membership, actor authority, exact approval and payload bindings, valid state transitions, and actual matches in the underlying records. It checks each operation's attempt count against its active limit and requires the correct receipt and evidence type. If schema or evidence validation fails, hold the affected scope and preserve the last committed state.
