@@ -15,6 +15,7 @@ MAX_ATTEMPTS = 3
 MANDATORY = {"F1", "F2", "F3", "F4", "F5", "F6", "P1", "P2", "P3"}
 EDITORIAL = {"B1", "S1", "H1"}
 URL = re.compile(r"https?://[^\s<>]+")
+WRAPPED_URL = re.compile(r"\]\(\s*https?://|<https?://", re.IGNORECASE)
 HASHTAG = re.compile(r"(?<!\w)#(\w+)")
 # Matches the effective date and caption route in Foundation's Media disclosure rule.
 DISCLOSURE_EFFECTIVE_AT = datetime.fromisoformat("2026-12-07T00:00:00-05:00")
@@ -51,6 +52,10 @@ def valid_receipt(event, earliest=None):
 
 def clean_links(caption):
     return {link.rstrip(".,!?:;)") for link in URL.findall(caption)}
+
+
+def publisher_ready_links(caption):
+    return not WRAPPED_URL.search(caption)
 
 
 def has_caption_disclosure(caption):
@@ -103,7 +108,8 @@ def writing_brief(brief, scope):
         dog = brief["dog"]
         for projected, fact in zip(result["public_facts"], brief["public_facts"]):
             projected.update(fields(fact, "story_role", "fit"))
-        result["dog"] = fields(dog, "status", "effective_date", "channel_prefix", "status_source_ids", "preparation_permission_source_ids")
+        result["dog"] = fields(dog, "status", "effective_date", "channel_prefix", "status_source_ids",
+                               "preparation_permission_source_ids", "story_focus")
         result["dog"]["identities"] = [fields(identity, "id", "name") for identity in dog["identities"] if identity["id"] in scope["dog_ids"]]
         result["dog"]["verified_public_links"] = [fields(link, "purpose", "url", "dog_id", "source_ids") for link in dog_links(brief, scope)]
     return result
@@ -165,6 +171,9 @@ def validate_brief(brief, work_id, workflow):
                         "weekly topic lacks a trace to the Research sources")
     elif brief["result"] != "blocked":
         dog = brief["dog"]
+        focus = dog.get("story_focus")
+        require(focus in {None, "foster_progress", "still_waiting"}, "unknown dog-story focus")
+        require(focus != "still_waiting" or dog["status"] == "adoption_ready", "still-waiting focus requires verified adoption availability")
         require(all(fact.get("story_role") in {None, "lead", "context"}
                     and fact.get("fit") in {None, "requirement", "recommendation"} for fact in facts),
                 "invalid dog-story fact role or fit classification")
@@ -189,6 +198,8 @@ def approval_basis(brief, scope, row, eligible):
             "status_source_ids", "preparation_permission_source_ids",
         )}
         details["verified_public_links"] = dog_links(brief, scope)
+        if "story_focus" in dog:
+            details["story_focus"] = dog["story_focus"]
         source_ids.update(dog["status_source_ids"] + dog["preparation_permission_source_ids"])
         source_ids.update(sid for link in details["verified_public_links"] for sid in link["source_ids"])
     else:
@@ -209,6 +220,8 @@ def draft_checks(draft, brief, *, as_of=None):
         verified.update(fact.get("verified_public_urls", []))
     errors = set()
     if brief["workflow"] == "dog_story":
+        if draft.get("publisher_ready") is True and not publisher_ready_links(caption):
+            errors.add("P1")
         verified.update(link["url"] for link in dog_links(brief, draft["scope"]))
         if brief["dog"]["channel_prefix"] == "3" and not required_bios_present(brief, draft["scope"], links):
             errors.add("F4")
@@ -234,6 +247,33 @@ def draft_checks(draft, brief, *, as_of=None):
         if route not in {"caption", "ai_flag"} or (route == "caption" and not has_caption_disclosure(caption)):
             errors.add("P1")
     return errors
+
+
+def check_story_evidence(finding, brief, draft):
+    focus = brief.get("dog", {}).get("story_focus")
+    if not focus or finding["status"] != "PASS":
+        return
+    evidence = finding.get("story_evidence", {})
+    caption = draft["caption"]
+
+    def quoted(value):
+        return isinstance(value, str) and bool(value.strip()) and value in caption
+
+    for role, detail in (("lead", "new observable moment"), ("context", "verified prior context")):
+        fact_ids = {fact["id"] for fact in brief["public_facts"] if fact.get("story_role") == role}
+        if role == "context" and not fact_ids:
+            continue
+        item = evidence.get(role, {})
+        require(item.get("fact_id") in fact_ids.intersection(draft["fact_ids"]) and quoted(item.get("quote")),
+                f"Storytelling PASS must quote the {detail} and cite the matching fact")
+        if role == "context":
+            connection = evidence.get("connection", "")
+            require(isinstance(connection, str) and connection.strip(), "Explain how the new moment connects to prior context")
+    if focus == "still_waiting":
+        headline = next(line.strip() for line in caption.splitlines() if line.strip())
+        require(evidence.get("headline") == headline, "Storytelling PASS must quote the current-status headline")
+        require(quoted(evidence.get("bio_invitation")), "Storytelling PASS must quote the dog-specific bio invitation")
+        require(quoted(evidence.get("application_step")), "Storytelling PASS must quote the application step")
 
 
 def critique_decision(report, scope, platform, detected, brief, draft):
@@ -265,6 +305,7 @@ def critique_decision(report, scope, platform, detected, brief, draft):
             require(bool(finding["remediation"]), f"missing remediation for {key}")
             failures.add(key)
     require(detected <= failures, "Critique omitted a mechanically detected mandatory failure")
+    check_story_evidence(by_id["S1"], brief, draft)
     result = "REJECTED" if failures & MANDATORY else "REVISE" if failures else "PASS"
     require(report["decision"] == result, "Critique decision contradicts its findings")
     return result

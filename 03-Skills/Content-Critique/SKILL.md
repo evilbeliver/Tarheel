@@ -18,6 +18,10 @@ Use the [Critique Agent contract](../../02-Agents/Critique-Agent.md) for inputs,
 
 For weekly posts, review Facebook and Instagram separately against the same validated evidence and objective. In S1, quote the pictured opening moment, the payoff that makes the observance matter, and the single reader action that serves the objective. Use H1 to check whether details flow naturally. When a part is missing, identify where it should appear.
 
+For focused foster progress and still-waiting stories, record the exact excerpts and fact references required by S1. Review time-bounded behavior and claims of firsts or lasting changes under F2. [Dog-story critique](../../06-Quality/Evaluators/Storytelling.md)
+
+For dog stories, review the exact platform-ready caption. Present verified links as plain URLs in the approved copy. Flag Markdown link wrappers under P1.
+
 With all mandatory checks passing, return `REVISE` for a generic opener, an interrupting dog fact, an interchangeable observance, or a tacked-on CTA. Mark the applicable editorial finding `FAIL`, quote the weak wording, and give one specific repair. Allow different lengths, structures, and degrees of humor.
 
 | Rubric | Check IDs |

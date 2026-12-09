@@ -39,6 +39,8 @@ Read the four Foundation files with every new workflow run. Report unsupported w
 
 [Brand voice](../01-Foundation/Brand-Voice.md) · [Image rules](../01-Foundation/Image-Rules.md) · [Dog-story rules](../01-Foundation/Social-Media-Rules.md#dog-story-intake-and-research)
 
+For a new foster progress or still-waiting adoption story, set `dog.story_focus` to `foster_progress` or `still_waiting`. Tag the observed moment `lead` and verified, relevant earlier details `context`. Preserve the actual observation period for behavioral changes and the evidence for current adoption availability.
+
 ## Source brief
 
 | Field | Required content |

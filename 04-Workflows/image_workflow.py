@@ -21,6 +21,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LOGO_PATH = Path("05-Knowledge/Brand/TWR_2.png")
 DOG_COLLAGE_REFERENCE = "dog-story-collage-v1"
 BLUE_COLLAGE_REFERENCE = "blue-christmas-wish-v1"
+SINGLE_PHOTO_REFERENCE = "dog-story-single-photo-v1"
 DIGEST = re.compile(r"[0-9a-f]{64}")
 JPEG_DIMENSION_MARKERS = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
                           0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
@@ -154,6 +155,12 @@ def build_request(workflow, subject_id, media=None, *, available_originals=None)
     if not covers_story and not collage_preferred:
         return held(request, "No accessible, authorized photo selection covers the verified dog IDs.")
     request["origin"] = "authentic_photo"
+    if reference := dog.get("single_photo_reference"):
+        require(reference == SINGLE_PHOTO_REFERENCE and not dog.get("collage_reference"),
+                "select one recognized Tarheel layout reference")
+        if not covers_story or collage_preferred:
+            return held(request, "Select one authorized photo that covers the story for the single-photo template.")
+        request["layout_reference"] = reference
     if reference := dog.get("collage_reference"):
         require(reference in {DOG_COLLAGE_REFERENCE, BLUE_COLLAGE_REFERENCE}, "unknown Tarheel collage reference")
         if not collage_preferred or (reference == BLUE_COLLAGE_REFERENCE and len(distinct) != 3):
@@ -236,8 +243,13 @@ def check_candidate(request, candidate, asset_path, originals):
         return
     reference = candidate.get("layout_reference")
     if "layout_reference" in request:
-        require(reference == request["layout_reference"], "candidate must use the collage reference chosen before rendering")
-    if "layout_reference" in candidate:
+        require(reference == request["layout_reference"], "candidate must use the layout reference chosen before rendering")
+    if reference == SINGLE_PHOTO_REFERENCE:
+        require(request.get("layout_reference") == reference and layout == "single" and width == height,
+                "the single-photo template must be selected before rendering a square single image")
+        require(method == "overlay" and branding.get("placement") == "lower_left",
+                "the single-photo template requires the supplied logo in the lower-left")
+    elif "layout_reference" in candidate:
         require(reference in {DOG_COLLAGE_REFERENCE, BLUE_COLLAGE_REFERENCE} and layout == "collage" and width == height,
                 "the dog-story collage reference requires a recognized square collage layout")
 
@@ -286,6 +298,9 @@ def evaluate(workflow, request, record, asset, originals):
     require(review["actor"] in workflow.roles["critique"] and review["actor"] != candidate["preparer"],
             f"{medium} review requires an authorized reviewer separate from the preparer")
     require(review["candidate_digest"] == digest, f"{medium} review must bind to the exact candidate record")
+    if request.get("layout_reference") == SINGLE_PHOTO_REFERENCE:
+        require(review.get("layout_reference") == SINGLE_PHOTO_REFERENCE,
+                "image review must identify the selected single-photo template")
     timestamp(review["at"])
     require(datetime.fromisoformat(review["at"]) >= datetime.fromisoformat(request["latest_copy_approval_at"]),
             f"{medium} review predates required copy approval")

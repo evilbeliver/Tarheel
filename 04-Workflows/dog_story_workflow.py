@@ -62,7 +62,8 @@ class DogStoryRun:
         self.ledger = work.read(records["content"])
         self.subject = rules.check_intake(self.intake, self.policy, self.ledger)
         require(self.slots["work_id"] == self.intake["work_id"], "planner evidence belongs to another story")
-        publishing.aware(self.slots["as_of"])
+        self.schedule_decisions = rules.latest_schedule_decisions(self.slots.get("schedule_decisions", []), self.intake,
+                                                                  self.policy["owner"], publishing.aware(self.slots["as_of"]))
         self.briefs = []
         for event in self.ledger["events"]:
             require(event["subject"] == self.subject, "event is outside the authorized dog scope")
@@ -115,6 +116,9 @@ class DogStoryRun:
             require(self.ledger[field] == previous.ledger[field], "Content authority or story scope changed")
         earlier = previous.ledger["events"]
         require(self.ledger["events"][:len(earlier)] == earlier, "Content events must be append-only")
+        earlier_decisions = previous.slots.get("schedule_decisions", [])
+        require(self.slots.get("schedule_decisions", [])[:len(earlier_decisions)] == earlier_decisions,
+                "owner schedule decisions must be append-only")
         if not previous.publishing or not previous.publishing["events"]:
             return
         require(self.publishing is not None, "preserve all recorded publishing and handoff receipts")
@@ -122,6 +126,8 @@ class DogStoryRun:
         require(new["events"][:len(old["events"])] == old["events"], "publishing and handoff events must be append-only")
         require(new["as_of"] == old["as_of"], "preserve the historical publishing cutoff for attempted work")
         for platform in {event["platform"] for event in old["events"] if event["kind"] in {"schedule_intent", "mock_submit"}}:
+            require(self.schedule_decisions.get(platform) == previous.schedule_decisions.get(platform),
+                    "reconcile the existing schedule intent before changing the owner decision")
             for key in ("submissions", "preflight", "schedule_authorizations"):
                 require(new[key][platform] == old[key][platform], "an attempted schedule requires its original authorized operation")
             when = old["submissions"][platform]["scheduled_at"]
@@ -207,7 +213,8 @@ class DogStoryRun:
                 continue
             for when in sorted(options, key=publishing.eastern):
                 if publishing.eastern(when) > publishing.aware(self.slots["as_of"]) and not rules.slot_hold(
-                        options[when], when, platform, self.intake, self.policy, self.brief):
+                        options[when], when, platform, self.intake, self.policy, self.brief,
+                        decision=self.schedule_decisions.get(platform)):
                     result[platform].append(when)
         return result
 
@@ -223,10 +230,16 @@ class DogStoryRun:
             selected = wanted["assets"]
             when = wanted["scheduled_at"]
             slot = self.slots["slots"].get(platform, {}).get(when)
+            decision = self.schedule_decisions.get(platform)
             if not selected or any(asset not in media or media[asset]["stage"] not in {"image_approved", "video_approved"} for asset in selected):
                 holds[platform] = "Selected media needs an authentic, independently reviewed and approved candidate."
-            elif reason := rules.slot_hold(slot, when, platform, self.intake, self.policy, self.brief, wanted):
+            elif wanted.get("owner_schedule_evidence_id") and not decision:
+                holds[platform] = "The submission cites a missing owner schedule decision."
+            elif reason := rules.slot_hold(slot, when, platform, self.intake, self.policy, self.brief, wanted, decision=decision):
                 holds[platform] = reason
+            elif decision and (not (authorization := record["schedule_authorizations"].get(platform))
+                               or publishing.aware(authorization["at"]) < publishing.aware(decision["at"])):
+                holds[platform] = "Authorize the exact payload after the latest owner schedule decision."
             elif publishing.aware(slot["checked_at"]) > publishing.aware(record["as_of"]):
                 holds[platform] = "The availability check is later than the publishing record."
         roles = {"dog_records"}
@@ -271,7 +284,10 @@ class DogStoryRun:
                 _, issues = self.original_availability()
                 review["photo_recovery"] = {
                     photo["asset_id"]: {"stage": photo.get("retrieval", {}).get("stage", "unrecorded"),
-                                        "issue": issues.get(photo["asset_id"])}
+                                        "issue": issues.get(photo["asset_id"]),
+                                        **{key: photo["retrieval"][key] for key in ("message_source_id", "slack_file_id", "route")
+                                           if key in photo.get("retrieval", {})},
+                                        **({"sha256": photo["sha256"]} if photo.get("sha256") else {})}
                     for photo in self.brief["dog"].get("photo_references", []) if photo["asset_id"] in selected}
 
         def checkpoint_view():
@@ -338,7 +354,11 @@ class DogStoryRun:
             review["platforms"][platform]["evidence_ref"] = reference
             if operation.get("reason"):
                 review["platforms"][platform]["reason"] = operation["reason"]
-            if operation.get("disclosure_verification") and operation.get("verification_issue"):
+            if "verified_auto_publish" in operation:
+                review["platforms"][platform]["auto_publish"] = operation["verified_auto_publish"]
+            if operation.get("readback_conflict"):
+                actions.append({"step": "review_schedule_readback", "platform": platform, "publishing_ref": reference})
+            elif operation.get("disclosure_verification") and operation.get("verification_issue"):
                 actions.append({"step": "review_disclosure", "platform": platform, "publishing_ref": reference})
             elif stage not in publishing.VERIFIED:
                 step = {"blocked": "schedule_preflight", "ready": "mock_schedule", "retry_ready": "mock_schedule",

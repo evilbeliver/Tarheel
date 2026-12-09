@@ -136,12 +136,32 @@ def research_hold(brief, intake, policy):
 def check_photo_recovery(brief, previous):
     current = brief.get("dog", {}).get("photo_references", [])
     prior = {photo["asset_id"]: photo for photo in previous.get("dog", {}).get("photo_references", [])}
+    review = brief.get("slack_evidence", {})
+    checked = {review.get("parent_source_id"), *review.get("reply_source_ids", []), *review.get("history_source_ids", [])}
     for photo in current:
         retrieval = photo.get("retrieval", {})
+        earlier = prior.get(photo["asset_id"], {})
+        old = earlier.get("retrieval", {})
+        source_id = retrieval.get("message_source_id")
+        file_id = retrieval.get("slack_file_id")
+        if old.get("message_source_id"):
+            require((source_id, file_id) == (old["message_source_id"], old.get("slack_file_id")),
+                    "Slack recovery must keep the original file ID and source message")
+            require(not earlier.get("sha256") or photo.get("sha256") == earlier["sha256"],
+                    "Slack recovery must preserve the verified original hash")
+        if source_id is not None:
+            require(isinstance(file_id, str) and ID.fullmatch(file_id) and source_id in photo["source_ids"]
+                    and source_id in checked and source_id in review.get("photo_source_ids", []),
+                    "Slack attachment must identify its exact verified photo source message and file ID")
+            if retrieval.get("route") == "signed_in_slack":
+                failure = retrieval.get("connector_failure", {})
+                require(failure.get("evidence_id") and failure.get("reason"),
+                        "signed-in Slack recovery needs the connector failure evidence")
+            if retrieval.get("stage") == "visually_verified":
+                require(re.fullmatch(r"[0-9a-f]{64}", photo.get("sha256") or ""),
+                        "verified Slack original must record its SHA-256")
         if retrieval.get("stage") == "visually_verified" and retrieval.get("route") == "signed_in_slack":
-            earlier = prior.get(photo["asset_id"], {})
-            file_id = retrieval.get("slack_file_id")
-            old_id = earlier.get("retrieval", {}).get("slack_file_id")
+            old_id = old.get("slack_file_id")
             require(isinstance(file_id, str) and ID.fullmatch(file_id)
                     and (not old_id or (file_id == old_id and set(photo["source_ids"]) == set(earlier["source_ids"]))),
                     "signed-in Slack recovery must keep the original file ID and source message")
@@ -173,11 +193,38 @@ def duplicate_hold(briefs, platform):
     return None
 
 
-def slot_hold(slot, when, platform, intake, policy, brief, wanted=None):
+def latest_schedule_decisions(records, intake, owner, cutoff):
+    latest = {}
+    for receipt in records:
+        scope = receipt["scope"]
+        platform = scope["platform"]
+        content.valid_receipt(receipt, intake["authorization"]["at"])
+        at = publishing.aware(receipt["at"])
+        require(receipt["actor"] == owner and receipt["decision"] == "approved"
+                and scope["work_id"] == intake["work_id"] and scope["intake_event_id"] == intake["event_id"]
+                and platform in intake["platforms"] and at <= cutoff and at < publishing.eastern(scope["scheduled_at"]),
+                "schedule decision must bind the owner, intake, platform and exact future Eastern slot")
+        prior = latest.get(platform)
+        require(not prior or at > publishing.aware(prior["at"]), "owner schedule decisions must be in time order per platform")
+        latest[platform] = receipt
+    return latest
+
+
+def slot_hold(slot, when, platform, intake, policy, brief, wanted=None, *, decision=None):
+    if decision:
+        if when != decision["scope"]["scheduled_at"]:
+            return "Use the latest owner-authorized slot for this story and platform."
+        if wanted is not None and wanted.get("owner_schedule_evidence_id") != decision["evidence_id"]:
+            return "Bind the submission to the latest owner schedule decision."
     if not slot or not slot.get("evidence_id") or slot.get("planner_checked") is not True or slot.get("clear") is not True:
         return "Planner evidence for this slot and platform is missing or shows a conflict."
     if publishing.aware(slot["checked_at"]) < publishing.aware(brief["as_of"]):
         return "Slot evidence predates the current Research revision."
+    for claim in slot.get("pending_claims", []):
+        if not claim.get("work_id") or not claim.get("evidence_id"):
+            return "Resolve the unverified pending claim for this slot."
+        if claim["work_id"] != intake["work_id"]:
+            return "The planner slot is free but another work record has a pending claim."
     prefix = brief["dog"]["channel_prefix"].casefold()
     local = publishing.eastern(when)
     if local.time() == time(15, 30) and prefix in {"2", "3"}:
@@ -189,7 +236,9 @@ def slot_hold(slot, when, platform, intake, policy, brief, wanted=None):
         publishing.slot_basis(brief, {}, local, "dog_story")
     except content.WorkflowError:
         exception = slot.get("overflow_authorization", {})
-        if not (local.time() == time(12, 30) and exception.get("actor") == policy["owner"]
+        if decision and decision.get("slot_exception_reason"):
+            exception = decision
+        elif not (local.time() == time(12, 30) and exception.get("actor") == policy["owner"]
                 and exception.get("decision") == "approved" and exception.get("scope") == {
                     "work_id": intake["work_id"], "platform": platform, "scheduled_at": when}
                 and exception.get("reason") and exception.get("evidence_id")):

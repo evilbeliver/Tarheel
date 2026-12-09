@@ -12,7 +12,8 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from content_workflow import (
-    DISCLOSURE_EFFECTIVE_AT, WorkflowError, content_digest, draft_checks, has_caption_disclosure, replay, require, valid_receipt,
+    DISCLOSURE_EFFECTIVE_AT, WorkflowError, content_digest, draft_checks, has_caption_disclosure, publisher_ready_links,
+    replay, require, valid_receipt,
 )
 from image_workflow import build_request, evaluate
 from workflow_state import WorkRecord
@@ -197,6 +198,14 @@ def submission(workflow, subject, platform, wanted, config, media, as_of, brief,
         "scheduled_at": scheduled.isoformat(), "caption": draft["caption"], "copy_digest": copy["digest"],
         "media": chosen, "disclosure": disclosure, "slot_exception": slot_exception,
     }
+    if workflow.workflow == "dog_story" and (draft.get("publisher_ready") is True
+                                              or {"auto_publish", "owner_schedule_evidence_id"} & wanted.keys()):
+        require(type(wanted.get("auto_publish")) is bool, "record the approved auto-publish setting")
+        require(publisher_ready_links(draft["caption"]), "approve the platform-ready caption with plain URLs")
+        payload["auto_publish"] = wanted["auto_publish"]
+        if "owner_schedule_evidence_id" in wanted:
+            require(wanted["owner_schedule_evidence_id"], "record the owner schedule decision evidence ID")
+            payload["owner_schedule_evidence_id"] = wanted["owner_schedule_evidence_id"]
     if plan := disclosure_plan(draft, target, disclosure, as_of):
         payload["disclosure_plan"] = plan
     earliest = max([aware(brief["as_of"]), aware(copy["approval"]["at"])] +
@@ -273,6 +282,9 @@ def compare_readback(operation, event):
         require(observed["status"] == "published" and observed.get("post_id")
                 and aware(observed["published_at"]) >= aware(expected["scheduled_at"]),
                 "readback does not verify the publication")
+    if "auto_publish" in expected and (event["kind"] == "schedule_readback" or "auto_publish" in observed):
+        require(observed.get("auto_publish") is expected["auto_publish"],
+                "planner auto-publish setting differs from the approved payload or is unverified")
     return observed
 
 
@@ -371,14 +383,14 @@ def apply_platform(operation, event, *, preflight_at=None, protect_verified=Fals
     else:
         require(stage in {"submitted_unverified", "scheduled_verified"},
                 "readback requires a submitted operation and cannot replace a verified publication")
-        preserve_verified = report_verified_conflict and stage in VERIFIED
+        preserve_verified = stage in VERIFIED and (report_verified_conflict or "auto_publish" in operation["payload"])
         try:
             observed = compare_readback(operation, event)
         except WorkflowError as exc:
-            if protect_verified and stage in VERIFIED:
-                raise
             if preserve_verified:
                 operation["readback_conflict"] = str(exc)
+            elif protect_verified and stage in VERIFIED:
+                raise
             else:
                 operation["verification_issue"] = str(exc)
                 if kind == "schedule_readback":
@@ -400,6 +412,8 @@ def apply_platform(operation, event, *, preflight_at=None, protect_verified=Fals
         operation.pop("readback_conflict", None)
         operation.pop("verification_issue", None)
         operation["planner_id"] = observed["planner_id"]
+        if "auto_publish" in operation["payload"] and "auto_publish" in observed:
+            operation["verified_auto_publish"] = observed["auto_publish"]
         planner_url = observed.get("planner_url")
         if https_link(planner_url, {"app.metricool.com"}) and urlsplit(planner_url).path.startswith("/planner/"):
             operation["planner_url"] = planner_url
@@ -421,7 +435,7 @@ def platform_snapshot(operations):
     return {name: {"status": op["stage"], "operation_id": op.get("operation_id"),
                    "planner_id": op.get("planner_id"), "post_id": op.get("post_id"),
                    "scheduled_at": op.get("payload", {}).get("scheduled_at"),
-                   "verification_issue": op.get("verification_issue"),
+                   "verification_issue": op.get("readback_conflict") or op.get("verification_issue"),
                    **({"disclosure_plan": op["payload"]["disclosure_plan"]} if "disclosure_plan" in op.get("payload", {}) else {}),
                    **({"disclosure_verification": op["disclosure_verification"]} if "disclosure_verification" in op else {})}
             for name, op in operations.items()}

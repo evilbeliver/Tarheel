@@ -38,6 +38,8 @@ When using the [optional dog-story collage guide](../05-Knowledge/Brand/Dog-Stor
 
 For the approved Blue three-photo arrangement, choose `dog.collage_reference: "blue-christmas-wish-v1"` in Research before rendering and match it in `candidate.layout_reference`. List the three originals in left, top-right, and bottom-right order. Review the actual panel geometry, full heads, type, and logo before approving the candidate. [Blue’s Christmas Wish](../05-Knowledge/Brand/Dog-Story-Collage.md#blues-christmas-wish)
 
+For one strong authentic photo, choose `dog.single_photo_reference: "dog-story-single-photo-v1"` before rendering. Bind the chosen template to the candidate and independent review using `layout_reference`. [Single-photo template](../05-Knowledge/Brand/Dog-Story-Single-Photo.md)
+
 Publishing uses the approved origin and file digest to bind the [Foundation disclosure decision](../01-Foundation/Social-Media-Rules.md#media-disclosure) to the exact payload. Retain original references and the non-generative edit record for authentic media.
 
 ```sh
