@@ -25,7 +25,7 @@ Set `work_id` to the weekly ID and `owner` to the owner's actor ID in the truste
 
 ## Caption amendments
 
-When approved wording needs to change before that platform is submitted, append a `copy_amendment` event to the [Content transcript](../Content-Workflow.md#record-and-handoffs). Bind it to the current date, platform and approved draft digest. Append the revised draft, a passing independent Critique, and a fresh human copy approval. Keep the existing topic and other platform's approval. If the exact shared artwork was reviewed and approved before the amendment, its approval is reusable against the same image brief and bytes. New artwork follows the current copy approvals.
+When approved wording needs to change before that platform is submitted, append a `copy_amendment` event to the [Content transcript](../Content-Workflow.md#record-and-handoffs). Bind it to the current date, platform and approved draft digest. Append the revised draft, a passing Critique, and a fresh human copy approval. Keep the existing topic and other platform's approval. If the exact shared artwork was reviewed and approved before the amendment, its approval is reusable against the same image brief and bytes. New artwork follows the current copy approvals.
 
 An existing schedule on the other platform retains its original operation and readback. Record fresh preflight evidence and authorization for the amended platform's new operation digest before submitting it. An attempted schedule on the amended platform requires its original operation to be reconciled through the [recovery procedure](../Shared/Failure-Recovery.md#reconciliation-and-retry).
 

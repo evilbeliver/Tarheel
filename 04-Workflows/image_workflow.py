@@ -317,11 +317,10 @@ def evaluate(workflow, request, record, asset, originals):
     result = {"request": request, "candidate": candidate, "candidate_digest": digest, "stage": f"{medium}_review"}
     review = record.get("review")
     approval = record.get("approval")
-    require(review or not approval, f"{medium} approval requires an independent passing review")
+    require(review or not approval, f"{medium} approval requires a passing review")
     if not review:
         return result
-    require(review["actor"] in workflow.roles["critique"] and review["actor"] != candidate["preparer"],
-            f"{medium} review requires an authorized reviewer separate from the preparer")
+    require(review["actor"] in workflow.roles["critique"], f"{medium} review requires an authorized reviewer")
     require(review["candidate_digest"] == digest, f"{medium} review must bind to the exact candidate record")
     if request.get("layout_reference") == SINGLE_PHOTO_REFERENCE:
         require(review.get("layout_reference") == SINGLE_PHOTO_REFERENCE,

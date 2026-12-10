@@ -487,8 +487,7 @@ class ContentWorkflow:
         revision = item["drafts"][item["active"]]
         report = event["report"]
         draft = revision["draft"]
-        require(event["actor"] != revision["actor"] and report["reviewer_id"] == event["actor"],
-                "Critique reviewer must be separate from the draft preparer")
+        require(report["reviewer_id"] == event["actor"], "Critique reviewer must match the event actor")
         require((report["work_id"], report["source_revision"], report["draft_revision"], event["digest"]) ==
                 (self.work_id, draft["source_revision"], draft["draft_revision"], revision["digest"]),
                 "Critique must bind to the exact draft and Research revision")
@@ -541,7 +540,7 @@ class ContentWorkflow:
 
     def copy_decision(self, subject, event):
         item = subject["items"][event["platform"]]
-        require(item["stage"] == "copy_approval", "a passing independent Critique is required before copy approval")
+        require(item["stage"] == "copy_approval", "a passing Critique is required before copy approval")
         revision = self.checked_copy_decision(subject, item, event)
         draft = revision["draft"]
         if event["kind"] == "copy_feedback":
@@ -580,7 +579,6 @@ class ContentWorkflow:
         match = ("source_revision", "draft_revision", "digest") if step == "critique" else ("source_revision",)
         if step == "critique":
             current = item["drafts"][item["active"]]
-            require(event["actor"] != current["actor"], "Critique retry requires an independent reviewer")
             identity = {**current["draft"], "digest": current["digest"]}
         else:
             identity = {"source_revision": subject["briefs"][-1]["brief"]["revision"]}
@@ -679,7 +677,7 @@ class ContentWorkflow:
                 packet.update(contract="02-Agents/Critique-Agent.md", skill="03-Skills/Content-Critique/SKILL.md",
                               source_brief=current["brief"], preparer=revision["actor"],
                               topic_approval=subject["topic_approval"],
-                              eligible_critics=[actor for actor in self.roles["critique"] if actor != revision["actor"]])
+                              eligible_critics=list(self.roles["critique"]))
             else:
                 packet["critique"] = revision["critique"]["report"]
                 packet["eligible_humans"] = [actor for actor in self.roles["human"] if actor != revision["actor"]]

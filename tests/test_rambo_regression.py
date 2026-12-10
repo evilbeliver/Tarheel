@@ -61,6 +61,20 @@ class RamboCritiqueTests(unittest.TestCase):
     def test_verified_context_and_adoption_path_pass(self):
         self.assertEqual(self.assess(), "PASS")
 
+    def test_authorized_preparer_can_record_critique(self):
+        self.draft.update(source_revision=1, draft_revision=1)
+        revision = {"actor": "operator", "draft": self.draft, "digest": "fixture-digest",
+                    "detected": content.draft_checks(self.draft, self.brief)}
+        item = {"stage": "critique", "active": 0, "drafts": [revision], "critique_attempts": 0}
+        subject = {"scope": self.scope, "items": {"facebook": item}, "briefs": [{"brief": self.brief}]}
+        event = {"actor": "operator", "platform": "facebook", "digest": revision["digest"],
+                 "report": {"reviewer_id": "operator", "work_id": "fixture-rambo", "source_revision": 1,
+                            "draft_revision": 1, "decision": "PASS", "findings": list(self.findings.values())}}
+        workflow = SimpleNamespace(work_id="fixture-rambo", workflow="dog_story")
+        content.ContentWorkflow.critique(workflow, subject, event)
+        self.assertEqual(item["stage"], "copy_approval")
+        self.assertEqual(revision["critique"]["actor"], "operator")
+
     def test_missing_bridge_or_application_evidence_blocks_a_pass(self):
         for field, message in (("context", "verified prior context"), ("connection", "connect"),
                                ("application_step", "application step")):
@@ -120,6 +134,13 @@ class RamboTemplateTests(unittest.TestCase):
             result = images.evaluate(workflow, request, record, derivative, {"fixture-photo": original})
             self.assertEqual(result["stage"], "image_approval")
             self.assertEqual(images.file_digest(original), original_digest)
+            record["review"]["actor"] = candidate["preparer"]
+            with self.assertRaisesRegex(ValueError, "authorized reviewer"):
+                images.evaluate(workflow, request, record, derivative, {"fixture-photo": original})
+            workflow.roles["critique"].append(candidate["preparer"])
+            result = images.evaluate(workflow, request, record, derivative, {"fixture-photo": original})
+            self.assertEqual(result["stage"], "image_approval")
+            self.assertEqual(result["review"]["actor"], candidate["preparer"])
 
 
 class RamboRecoveryTests(unittest.TestCase):

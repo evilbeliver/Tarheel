@@ -12,9 +12,9 @@ The [weekly coordinator](../7-Day-Posts/WORKFLOW.md#use-the-local-coordinator) a
 |---|---|---|
 | Research | Weekly date range or authorized dog story | Authorized sources and request. Store the current source brief and scoped holds. |
 | Writing | Date or dog story plus platform. Research must clear the scope. Weekly requires exact topic approval. | Current brief, applicable topic approval, requested platform and objective. Store the draft revision and digest. |
-| Critique | One exact draft revision per platform | Draft, current brief and independent reviewer. Store structured verdict, findings and remediation route. |
+| Critique | One exact draft revision per platform | Draft, current brief and authorized operator. Store structured verdict, findings and remediation route. |
 | Copy approval | One exact passing draft per platform | Present the draft and verdict to an authorized human. Store the scoped receipt. |
-| Image preparation and review | Approved copy on intended platforms for the subject. One shared weekly brief per date. For a dog story, each selected asset has its own provenance and permission. | Approved copy digests and the eligible image brief or original media. Store the candidate, digest and independent visual review. |
+| Image preparation and review | Approved copy on intended platforms for the subject. One shared weekly brief per date. For a dog story, each selected asset has its own provenance and permission. | Approved copy digests and the eligible image brief or original media. Store the candidate, digest and operator’s visual findings. |
 | Media approval | One reviewed asset revision | Present the exact candidate to an authorized human. Store the scoped receipt. |
 | Scheduling and verification | Separate Facebook and Instagram operations | Current Research, approved copy and media, verified preflight, and explicit scheduling authorization. Store intent before submission, then receipts and independent readback. |
 | Drive and Slack | Dog stories with verified schedule or publication results and approved handoff scope | Verify the Drive story record and media before replying with the two links in the originating Slack thread. Record the reply permalink and carry any authorized partial status in Drive and the completion report. |

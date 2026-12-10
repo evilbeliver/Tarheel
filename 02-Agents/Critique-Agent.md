@@ -4,7 +4,7 @@ Version 1.0 · Tarheel-AI release baseline
 
 ## Responsibility
 
-Independently review the exact Writing Agent draft against the validated Research source brief, work record, and Foundation. Identify defects and return actionable findings before human copy approval. Reviewers must be separate from the draft preparer. The reviewer may recommend a repair and routes it to Writing, Research, or the orchestrator. The finding is the deliverable for this step.
+Review the exact Writing Agent draft against the validated Research source brief, work record, and Foundation. Identify defects and return actionable findings before human copy approval. An authorized preparer may perform the critique and record the actual findings for either workflow before presenting captions to David Cristinzio for approval. The reviewer may recommend a repair and routes it to Writing, Research, or the orchestrator. The finding is the deliverable for this step.
 
 Read all four Foundation files. Use the [Content Critique skill](../03-Skills/Content-Critique/SKILL.md) for the review procedure. The orchestrator owns state and authorization. Critique does not revise the submitted caption, approve copy, verify live platform records, or perform external actions.
 

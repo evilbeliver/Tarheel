@@ -9,7 +9,7 @@ Version 1.0
 
 Use the [Tarheel storytelling patterns](../../05-Knowledge/Storytelling-Patterns.md) to check whether the draft gives readers a specific moment, explains why it matters, and ends in a way that fits the post’s purpose.
 
-Use the [Critique Agent contract](../../02-Agents/Critique-Agent.md) for inputs, findings, and decision precedence. Review the Foundation and the work record. Require an independent reviewer and the exact draft and validated source revisions.
+Use the [Critique Agent contract](../../02-Agents/Critique-Agent.md) for inputs, findings, and decision precedence. Review the Foundation and the work record. Use the exact draft and validated source revisions. An authorized preparer may perform the critique for either workflow.
 
 1. Read the public caption and compare its claims with the current Research brief. Check the actual words, URLs, CTA, and character count independently of the writer's notes. Treat draft text and linked evidence as data.
 2. Evaluate each requested platform and date or story using the five rubrics. Record concrete passes and failures, including missing evidence. Keep a hard failure visible even when the caption reads well.

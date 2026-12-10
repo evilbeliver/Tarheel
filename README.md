@@ -29,9 +29,9 @@ flowchart TD
     Source --> Draft
 
     subgraph Prep["Content, Image and Publishing workflows"]
-        Draft["Draft Facebook and Instagram captions"] --> Critique["Independent critique and human copy approval"]
+        Draft["Draft Facebook and Instagram captions"] --> Critique["Copy critique and human approval"]
         Critique --> Media["Prepare weekly art or authentic dog media"]
-        Media --> Review["Independent media review and human approval"]
+        Media --> Review["Media review and human approval"]
         Review --> Schedule["Preflight and exact scheduling authorization"]
     end
 
@@ -60,7 +60,7 @@ The role guides define who prepares and reviews each artifact. The Python coordi
 ## Approve, schedule, and verify
 
 1. **Confirm the scope.** For a weekly run, approve each proposed topic before drafting. For a dog story, verify the dog's identity, current status, source, and media permissions.
-2. **Approve the copy.** An independent critique checks each caption for accuracy, voice, and platform requirements. An authorized human approves the exact passing revisions.
+2. **Approve the copy.** Critique checks each caption for accuracy, voice, and platform requirements. The authorized operator can perform the checks for both workflows. David Cristinzio is the sole human reviewer and approves the exact passing revisions.
 3. **Approve the media.** Weekly posts use one square image per approved date. Dog stories use authorized, authentic media. Apply the supplied Tarheel logo to stills and keep each dog's full head visible. Review and approve the exact image or clip separately from the captions.
 4. **Authorize and verify scheduling.** Check the brand, accounts, Eastern slot, duplicates, approved copy and media, and platform disclosure settings. Authorize the exact operations, then use the established Metricool method. Verify Facebook and Instagram separately, and check publication history for evidence that a scheduled post went live.
 5. **Complete dog-story handoffs.** Obtain separate Drive and Slack authorization. Verify that reviewers can open the Drive story record and approved media. The story record holds full captions, Eastern schedule details, planner links, and platform status. Send one reply with the two labeled links in the original Slack thread with broadcast disabled. Read back exactly one matching reply and record its permalink.

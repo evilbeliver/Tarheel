@@ -34,11 +34,11 @@ sips --resampleWidth 720 candidate-crop.jpg --out candidate-resized.jpg
 
 Submit one local PNG or JPEG candidate. The record has a `candidate` object with `asset_id`, `revision`, `request_digest`, `preparer`, `origin`, `layout`, `sha256`, `width`, `height`, `photo_uses[]`, `branding`, and `disclosure`. For each original, supply its `original_id`, `sha256`, and applied `operations[]`. Leave `photo_uses` empty for weekly generated artwork. The `branding` object records the request's `logo_sha256` and `method: "overlay"`, or `"original_mark"` on an unchanged authorized photo already bearing the mark. Disclosure records the truthful origin and `platform_preflight: "pending"`.
 
-When using the [optional dog-story collage guide](../05-Knowledge/Brand/Dog-Story-Collage.md), set `candidate.layout_reference` to `dog-story-collage-v1`. Use a square collage and list the lead original first in `photo_uses`. The existing candidate digest binds the layout reference and original order to the independent review and human approval. The reviewer checks the rendered composition and any headline against the source story.
+When using the [optional dog-story collage guide](../05-Knowledge/Brand/Dog-Story-Collage.md), set `candidate.layout_reference` to `dog-story-collage-v1`. Use a square collage and list the lead original first in `photo_uses`. The existing candidate digest binds the layout reference and original order to the review and human approval. The reviewer checks the rendered composition and any headline against the source story.
 
 For the approved Blue three-photo arrangement, choose `dog.collage_reference: "blue-christmas-wish-v1"` in Research before rendering and match it in `candidate.layout_reference`. List the three originals in left, top-right, and bottom-right order. Review the actual panel geometry, full heads, type, and logo before approving the candidate. [Blue’s Christmas Wish](../05-Knowledge/Brand/Dog-Story-Collage.md#blues-christmas-wish)
 
-For one strong authentic photo, choose `dog.single_photo_reference: "dog-story-single-photo-v1"` before rendering. Bind the chosen template to the candidate and independent review using `layout_reference`. [Single-photo template](../05-Knowledge/Brand/Dog-Story-Single-Photo.md)
+For one strong authentic photo, choose `dog.single_photo_reference: "dog-story-single-photo-v1"` before rendering. Bind the chosen template to the candidate and review using `layout_reference`. [Single-photo template](../05-Knowledge/Brand/Dog-Story-Single-Photo.md)
 
 Publishing uses the approved origin and file digest to bind the [Foundation disclosure decision](../01-Foundation/Social-Media-Rules.md#media-disclosure) to the exact payload. Retain original references and the non-generative edit record for authentic media.
 
@@ -54,7 +54,7 @@ For a clip, record a separate candidate with `layout: "video"`, `origin: "authen
 
 ## Review and approval
 
-- An independent `review` includes the reviewer `actor` from the trusted critique roster, `at`, the `candidate_digest` returned by the runner, and all eight `findings`. For stills, reviewers check actual logo placement and full-head visibility in the rendered candidate. For unchanged supplied clips, mark the branding check `NOT_APPLICABLE` with an explanation. A failure or unverified finding has evidence and a specific remediation.
+- A `review` includes the reviewer `actor` from the trusted critique roster, `at`, the `candidate_digest` returned by the runner, and all eight `findings`. The authorized preparer may perform this check for either workflow. For stills, reviewers check actual logo placement and full-head visibility in the rendered candidate. For unchanged supplied clips, mark the branding check `NOT_APPLICABLE` with an explanation. A failure or unverified finding has evidence and a specific remediation.
 - After a passing review, an authorized human other than the preparer may supply `approval` with `decision: "approved"`, `actor`, `at`, `candidate_digest`, `request_digest`, and `evidence_id`. The actor lists and receipts come from the authorized work record.
 - Keep old candidate records and files with their original revisions. The runner rechecks against current copy approvals and source permissions. Replacing bytes or changing an approved brief invalidates the prior binding. A new unrelated photo leaves the selected original's binding intact.
 

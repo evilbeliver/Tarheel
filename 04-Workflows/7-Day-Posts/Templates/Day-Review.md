@@ -8,7 +8,7 @@ Record the work ID, date, approved observance, objective and exact topic approva
 
 Include the complete Facebook and Instagram captions with hashtags, the primary CTA, the final Instagram character count, and one shared image concept and full prompt.
 
-| Platform | Draft revision and digest | Independent critique reference | Human decision, reviewer, time and receipt |
+| Platform | Draft revision and digest | Copy quality-check reference | Human decision, reviewer, time and receipt |
 |---|---|---|---|
 | Facebook | | | Pending |
 | Instagram | | | Pending |
@@ -21,5 +21,5 @@ Complete this section after both captions are approved. Present the single squar
 |---|---|
 | Candidate revision, filename and SHA-256 | |
 | Exact approved Facebook and Instagram copy references | |
-| Independent image review reference | |
+| Image quality-check reference | |
 | Human decision, reviewer, time and receipt | Pending |

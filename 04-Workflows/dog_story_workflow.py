@@ -28,7 +28,7 @@ def media_state(result, reference):
     if progress == "held":
         view["preparation"] = {"status": "blocked", "reason": result["reason"]}
     elif progress == f"{kind}_held":
-        view["review"] = {"status": "failed", "reason": "Independent media review found an unresolved issue."}
+        view["review"] = {"status": "failed", "reason": "Media review found an unresolved issue."}
     elif progress in {f"{kind}_approval", f"{kind}_approved"}:
         view["review"] = {"status": "passed", "artifact": reference}
         view["approval"] = approval(result.get("approval"), reference, result["candidate_digest"])
@@ -242,7 +242,7 @@ class DogStoryRun:
             slot = self.slots["slots"].get(platform, {}).get(when)
             decision = self.schedule_decisions.get(platform)
             if not selected or any(asset not in media or media[asset]["stage"] not in {"image_approved", "video_approved"} for asset in selected):
-                holds[platform] = "Selected media needs an authentic, independently reviewed and approved candidate."
+                holds[platform] = "Selected media needs an authentic, reviewed and approved candidate."
             elif wanted.get("owner_schedule_evidence_id") and not decision:
                 holds[platform] = "The submission cites a missing owner schedule decision."
             elif reason := rules.slot_hold(slot, when, platform, self.intake, self.policy, self.brief, wanted, decision=decision):
