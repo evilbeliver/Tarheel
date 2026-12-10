@@ -4,14 +4,16 @@
 
 Tarheel-AI helps [Tarheel Weimaraner Rescue](https://www.tarheelweimrescue.org/) prepare, approve, schedule, and verify Facebook and Instagram posts. It supports a Weekly Posting Plan for Slack requests, a seven-day content workflow, and individual dog stories. Content work records tie the exact captions, media, approvals, and publishing receipts to the original request so an operator can resume where the work stopped.
 
+**Start each week with the [Weekly Posting Plan](#run-the-weekly-posting-plan).** Use the reviewed calendar to decide which dog posts to prepare and when to aim to post them. The standing **9:30 AM Eastern** Daily Posts follow the separate seven-day content workflow.
+
 ## Request a post
 
 Share the request with an authorized Tarheel operator. Volunteers can request and review posts directly with the operator.
 
 | Request | What to provide | What comes back for review |
 |---|---|---|
-| **Weekly Posting Plan** | Seven inclusive dates in Eastern time and any known older open Slack requests for that week. | A calendar of verified posting requests that explicitly tag David Cristinzio, with source links, overlap questions, unresolved timing, and search coverage. |
-| **Seven-day content plan** | Inclusive dates in Eastern time, any campaign dates to reserve, and the objective if you have one. | Seven date rows with proposed topics, holds, or reservations. After topic approval, review separate Facebook and Instagram captions and one square image per approved date. The standard scheduling slot is **9:30 AM Eastern**. |
+| **Weekly Posting Plan** | Seven inclusive dates in Eastern time and any known older open Slack requests for that week. | A dog-post calendar from verified Slack requests that explicitly tag the owner, with source links, overlap questions, unresolved timing, and search coverage. |
+| **Daily Posts (seven-day content plan)** | Inclusive dates in Eastern time, any campaign dates to reserve, and the objective if you have one. | Seven date rows with proposed topics, holds, or reservations. After topic approval, review separate Facebook and Instagram captions and one square image per approved date. The standing slot is **9:30 AM Eastern**. |
 | **Dog story or update** | The original Slack thread, the dog's name, the kind of update, and any newer source confirming status. Point to authentic photos or a supplied clip and identify any use restrictions. | Separate Facebook and Instagram captions and an authentic photo, collage, or supplied clip. An authorized handoff links to the approved captions and media in the original Slack thread. |
 
 > Please prepare seven days of posts for [date range]. Leave [date] open for our campaign and bring the topics back for approval.
@@ -22,13 +24,13 @@ Keep private details in the authorized source thread or work record. Adoption-re
 
 ## Run the Weekly Posting Plan
 
-Ask an authorized operator to run this read-only Slack review on demand. Give the start and end dates and share links to any older open requests you already know about.
+At the start of each week, ask an authorized operator to run this read-only Slack review before preparing the week’s dog posts. Give the start and end dates and share links to any older open requests you already know about.
 
-> Run the Weekly Posting Plan for December 14–20, 2026 Eastern. Check posting requests that explicitly tag David Cristinzio. Return the requested slots with Slack links, timing conflicts, unresolved requests, and any search coverage gaps.
+> Run the Weekly Posting Plan for December 14–20, 2026 Eastern. Check tagged dog-post requests. Return the requested slots with Slack links, timing conflicts, unresolved requests, and any search coverage gaps.
 
-1. Search authorized Slack channels for David’s verified mention. Start the scan seven days before the plan starts and continue through the scan time. Include known older open requests and report any gaps in channel access or search coverage.
+1. Search authorized Slack channels for verified mentions of the owner. Start the scan seven days before the plan starts and continue through the scan time. Include known older open requests and report any gaps in channel access or search coverage.
 2. Read each matching message and its thread. Use the latest clear timing direction from an authorized source, convert it to Eastern time, and keep ambiguous requests as questions.
-3. Return the requested slots in chronological order. Give David one question per overlap and list unresolved timing separately. Planner availability is checked during publishing preflight. David can use the report to choose which posts to prepare through the established content workflows.
+3. Return the requested slots in chronological order, with one question per overlap and a separate list of unresolved times. Review the calendar to decide which dog posts to prepare and which times to pursue. Verify availability in Metricool and obtain authorization for each exact schedule during publishing preflight.
 
 To compare already-verified requests locally, save them in `requests.json` and run this command from the repository root.
 
@@ -42,8 +44,10 @@ Set `week_start` to the first Eastern date (`YYYY-MM-DD`). Give each request an 
 
 ```mermaid
 flowchart TD
-    SlackPlan["Weekly Posting Plan request"] --> SlackReview["Review tagged Slack requests and timing conflicts"]
-    Weekly["Seven-day request"] --> Topics["Weekly research and human topic approval"]
+    SlackPlan["Start of week"] --> SlackReview["Weekly Posting Plan for dog-post requests and timing"]
+    SlackReview --> DogReview["Review the dog-post calendar and decide what to prepare"]
+    DogReview --> Source
+    Weekly["Daily Posts at 9:30 AM Eastern"] --> Topics["Weekly research and human topic approval"]
     Dog["Dog story request and original Slack thread"] --> Source["Verify dog, source, status and permissions"]
     Topics --> Draft
     Source --> Draft
