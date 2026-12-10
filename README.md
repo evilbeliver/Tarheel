@@ -6,22 +6,6 @@ Tarheel-AI helps [Tarheel Weimaraner Rescue](https://www.tarheelweimrescue.org/)
 
 **Start each week with the [Weekly Posting Plan](#run-the-weekly-posting-plan).** Use the reviewed calendar to decide which dog posts to prepare and when to aim to post them. The standing **9:30 AM Eastern** Daily Posts follow the separate seven-day content workflow.
 
-## Request a post
-
-Share the request with an authorized Tarheel operator. Volunteers can request and review posts directly with the operator.
-
-| Request | What to provide | What comes back for review |
-|---|---|---|
-| **Weekly Posting Plan** | Seven inclusive dates in Eastern time and any known older open Slack requests for that week. | A dog-post calendar from verified Slack requests that explicitly tag the owner, with source links, overlap questions, unresolved timing, and search coverage. |
-| **Daily Posts (seven-day content plan)** | Inclusive dates in Eastern time, any campaign dates to reserve, and the objective if you have one. | Seven date rows with proposed topics, holds, or reservations. After topic approval, review separate Facebook and Instagram captions and one square image per approved date. The standing slot is **9:30 AM Eastern**. |
-| **Dog story or update** | The original Slack thread, the dog's name, the kind of update, and any newer source confirming status. Point to authentic photos or a supplied clip and identify any use restrictions. | Separate Facebook and Instagram captions and an authentic photo, collage, or supplied clip. An authorized handoff links to the approved captions and media in the original Slack thread. |
-
-> Please prepare seven days of posts for [date range]. Leave [date] open for our campaign and bring the topics back for approval.
-
-> Please prepare a foster update for [dog] using [Slack thread link]. The latest update and photos approved for use are in the thread. Bring the drafts back for review.
-
-Keep private details in the authorized source thread or work record. Adoption-ready captions need a verified link to the dog's specific full bio or adoption page. [Seven-day content workflow](04-Workflows/7-Day-Posts/WORKFLOW.md) · [Dog-story workflow](04-Workflows/Dog-Stories/WORKFLOW.md)
-
 ## Run the Weekly Posting Plan
 
 At the start of each week, ask an authorized operator to run this read-only Slack review before preparing the week’s dog posts. Give the start and end dates and share links to any older open requests you already know about.
@@ -39,6 +23,22 @@ python3 -B 04-Workflows/weekly_posting_plan.py < requests.json
 ```
 
 Set `week_start` to the first Eastern date (`YYYY-MM-DD`). Give each request an `id` formed from its Slack channel ID and original message timestamp, a `story` label, and its Slack permalink as `source`. Add the Eastern `date` and 24-hour `time` (`HH:MM`), or a `question` if the timing is unresolved. The checker compares exact Eastern minutes and returns JSON with `slots` and `questions`. [Workflow and sample input](04-Workflows/Weekly-Posting-Plan/WORKFLOW.md)
+
+## Request a post
+
+Share the request with an authorized Tarheel operator. Volunteers can request and review posts directly with the operator.
+
+| Request | What to provide | What comes back for review |
+|---|---|---|
+| **Weekly Posting Plan** | Seven inclusive dates in Eastern time and any known older open Slack requests for that week. | A dog-post calendar from verified Slack requests that explicitly tag the owner, with source links, overlap questions, unresolved timing, and search coverage. |
+| **Daily Posts (seven-day content plan)** | Inclusive dates in Eastern time, any campaign dates to reserve, and the objective if you have one. | Seven date rows with proposed topics, holds, or reservations. After topic approval, review separate Facebook and Instagram captions and one square image per approved date. The standing slot is **9:30 AM Eastern**. |
+| **Dog story or update** | The original Slack thread, the dog's name, the kind of update, and any newer source confirming status. Point to authentic photos or a supplied clip and identify any use restrictions. | Separate Facebook and Instagram captions and an authentic photo, collage, or supplied clip. An authorized handoff links to the approved captions and media in the original Slack thread. |
+
+> Please prepare seven days of posts for [date range]. Leave [date] open for our campaign and bring the topics back for approval.
+
+> Please prepare a foster update for [dog] using [Slack thread link]. The latest update and photos approved for use are in the thread. Bring the drafts back for review.
+
+Keep private details in the authorized source thread or work record. Adoption-ready captions need a verified link to the dog's specific full bio or adoption page. [Seven-day content workflow](04-Workflows/7-Day-Posts/WORKFLOW.md) · [Dog-story workflow](04-Workflows/Dog-Stories/WORKFLOW.md)
 
 ## Architecture
 
