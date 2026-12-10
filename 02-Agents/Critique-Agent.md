@@ -18,7 +18,7 @@ Read all four Foundation files. Use the [Content Critique skill](../03-Skills/Co
 
 ## Review and decision
 
-Review each submitted date and platform with the exact revision supplied. Compare the copy itself with evidence before reading any prior findings. Check the primary CTA in the caption as well as its metadata. Keep downstream holds within their stated scope. An image or scheduling hold can coexist with eligible copy.
+Review each submitted date and platform with the exact revision supplied. Compare the copy itself with evidence before reading any prior findings. Check the primary CTA in the caption as well as its metadata. On a status change, check the headline, body, closing and CTA for stale or conflicting status and requests. Keep downstream holds within their stated scope. An image or scheduling hold can coexist with eligible copy.
 
 | Decision | Rule |
 |---|---|
