@@ -2,7 +2,7 @@
 
 **Version 1.0 · December 8, 2026**
 
-Tarheel-AI helps [Tarheel Weimaraner Rescue](https://www.tarheelweimrescue.org/) prepare, approve, schedule, and verify Facebook and Instagram posts. It supports a seven-day content plan and individual dog stories. Each work record ties the exact captions, media, approvals, and publishing receipts to the original request so an operator can resume where the work stopped.
+Tarheel-AI helps [Tarheel Weimaraner Rescue](https://www.tarheelweimrescue.org/) prepare, approve, schedule, and verify Facebook and Instagram posts. It supports a Weekly Posting Plan for Slack requests, a seven-day content workflow, and individual dog stories. Content work records tie the exact captions, media, approvals, and publishing receipts to the original request so an operator can resume where the work stopped.
 
 ## Request a post
 
@@ -10,19 +10,39 @@ Share the request with an authorized Tarheel operator. Volunteers can request an
 
 | Request | What to provide | What comes back for review |
 |---|---|---|
-| **Seven-day plan** | Inclusive dates in Eastern time, any campaign dates to reserve, and the objective if you have one. | Seven date rows with proposed topics, holds, or reservations. After topic approval, review separate Facebook and Instagram captions and one square image per approved date. The standard scheduling slot is **9:30 AM Eastern**. |
+| **Weekly Posting Plan** | Seven inclusive dates in Eastern time and any known older open Slack requests for that week. | A calendar of verified posting requests that explicitly tag David Cristinzio, with source links, overlap questions, unresolved timing, and search coverage. |
+| **Seven-day content plan** | Inclusive dates in Eastern time, any campaign dates to reserve, and the objective if you have one. | Seven date rows with proposed topics, holds, or reservations. After topic approval, review separate Facebook and Instagram captions and one square image per approved date. The standard scheduling slot is **9:30 AM Eastern**. |
 | **Dog story or update** | The original Slack thread, the dog's name, the kind of update, and any newer source confirming status. Point to authentic photos or a supplied clip and identify any use restrictions. | Separate Facebook and Instagram captions and an authentic photo, collage, or supplied clip. An authorized handoff links to the approved captions and media in the original Slack thread. |
 
 > Please prepare seven days of posts for [date range]. Leave [date] open for our campaign and bring the topics back for approval.
 
 > Please prepare a foster update for [dog] using [Slack thread link]. The latest update and photos approved for use are in the thread. Bring the drafts back for review.
 
-Keep private details in the authorized source thread or work record. Adoption-ready captions need a verified link to the dog's specific full bio or adoption page. [Weekly workflow](04-Workflows/7-Day-Posts/WORKFLOW.md) · [Dog-story workflow](04-Workflows/Dog-Stories/WORKFLOW.md)
+Keep private details in the authorized source thread or work record. Adoption-ready captions need a verified link to the dog's specific full bio or adoption page. [Seven-day content workflow](04-Workflows/7-Day-Posts/WORKFLOW.md) · [Dog-story workflow](04-Workflows/Dog-Stories/WORKFLOW.md)
+
+## Run the Weekly Posting Plan
+
+Ask an authorized operator to run this read-only Slack review on demand. Give the start and end dates and share links to any older open requests you already know about.
+
+> Run the Weekly Posting Plan for December 14–20, 2026 Eastern. Check posting requests that explicitly tag David Cristinzio. Return the requested slots with Slack links, timing conflicts, unresolved requests, and any search coverage gaps.
+
+1. Search authorized Slack channels for David’s verified mention. Start the scan seven days before the plan starts and continue through the scan time. Include known older open requests and report any gaps in channel access or search coverage.
+2. Read each matching message and its thread. Use the latest clear timing direction from an authorized source, convert it to Eastern time, and keep ambiguous requests as questions.
+3. Return the requested slots in chronological order. Give David one question per overlap and list unresolved timing separately. Planner availability is checked during publishing preflight. David can use the report to choose which posts to prepare through the established content workflows.
+
+To compare already-verified requests locally, save them in `requests.json` and run this command from the repository root.
+
+```sh
+python3 -B 04-Workflows/weekly_posting_plan.py < requests.json
+```
+
+Set `week_start` to the first Eastern date (`YYYY-MM-DD`). Give each request an `id` formed from its Slack channel ID and original message timestamp, a `story` label, and its Slack permalink as `source`. Add the Eastern `date` and 24-hour `time` (`HH:MM`), or a `question` if the timing is unresolved. The checker compares exact Eastern minutes and returns JSON with `slots` and `questions`. [Workflow and sample input](04-Workflows/Weekly-Posting-Plan/WORKFLOW.md)
 
 ## Architecture
 
 ```mermaid
 flowchart TD
+    SlackPlan["Weekly Posting Plan request"] --> SlackReview["Review tagged Slack requests and timing conflicts"]
     Weekly["Seven-day request"] --> Topics["Weekly research and human topic approval"]
     Dog["Dog story request and original Slack thread"] --> Source["Verify dog, source, status and permissions"]
     Topics --> Draft
@@ -127,11 +147,12 @@ Generated media in `generated_images/`, incident records in `06-Quality/Incident
 
 ## Project guide
 
-Start with the [master agent instructions](AGENTS.md) and the four Foundation rules before running either workflow. Use the role guides, skills, and evaluators at the stage where they apply.
+Start with the [master agent instructions](AGENTS.md) and the four Foundation rules before running a workflow. Use the role guides, skills, and evaluators at the stage where they apply.
 
 | Area | Where to look |
 |---|---|
 | Foundation rules | [Brand voice](01-Foundation/Brand-Voice.md) · [Social media](01-Foundation/Social-Media-Rules.md) · [Images](01-Foundation/Image-Rules.md) · [Approvals](01-Foundation/Approval-Rules.md) |
+| Request and planning workflows | [Weekly Posting Plan](04-Workflows/Weekly-Posting-Plan/WORKFLOW.md) · [Seven-day content workflow](04-Workflows/7-Day-Posts/WORKFLOW.md) · [Dog-story workflow](04-Workflows/Dog-Stories/WORKFLOW.md) |
 | Role and task guidance | [Agents](02-Agents/) · [Skills](03-Skills/) · [Evaluators](06-Quality/Evaluators/) |
 | Record and validation tools | [Content](04-Workflows/Content-Workflow.md) · [Image](04-Workflows/Image-Workflow.md) · [Publishing](04-Workflows/Publishing-Workflow.md) |
 | Editorial and visual references | [Storytelling patterns](05-Knowledge/Storytelling-Patterns.md) · [Dog-story collage guide](05-Knowledge/Brand/Dog-Story-Collage.md) · [Tarheel logo](05-Knowledge/Brand/TWR_2.png) |
