@@ -28,4 +28,6 @@ The [weekly coordinator](../7-Day-Posts/WORKFLOW.md#use-the-local-coordinator) a
 
 ## Resume and recovery checks
 
+Use the Workflow Learning role to review committed runs and explicit corrections in the local incident queue. Route an approved proposal to a separate implementation task. [Workflow learning](Workflow-Learning.md)
+
 The offline acceptance checks cover fresh-process recovery, missing or changed artifacts, stale approvals, ambiguous readbacks, exhausted retries, and handoffs built from verified results. Dog-story acceptance cases are kept locally in `04-Workflows/Dog-Stories/Acceptance.md`. [Weekly acceptance](../7-Day-Posts/WORKFLOW.md#record-and-acceptance-checks)

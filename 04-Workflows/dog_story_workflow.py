@@ -524,6 +524,8 @@ def main():
     parser.add_argument("directory", type=Path, help="authorized local work directory for the intake event")
     parser.add_argument("manifest", nargs="?", help="work-relative JSON manifest to checkpoint")
     parser.add_argument("--expect-revision", type=int)
+    parser.add_argument("--learning-queue", type=Path, help="review the saved run in this local incident queue")
+    parser.add_argument("--learning-evidence", choices=("replay", "recorded"), default="replay")
     view = parser.add_mutually_exclusive_group()
     view.add_argument("--media-only", action="store_true", help="inspect only media work in the saved story")
     view.add_argument("--approved-copy", choices=content.PLATFORMS, help="retrieve one exact approved platform caption and receipt")
@@ -534,6 +536,7 @@ def main():
         require(args.manifest is None or not (args.media_only or args.approved_copy), "scoped inspection requires a saved checkpoint")
         work = WorkRecord(args.directory)
         previous = work.load()
+        state = previous
         if args.manifest is None:
             require(previous is not None and args.expect_revision is None, "inspection requires an existing checkpoint")
             if args.approved_copy:
@@ -556,6 +559,9 @@ def main():
                 state, review = run.project(base + 1, datetime.now(timezone.utc).isoformat())
                 run.retain_approvals(state)
                 work.commit(previous, state)
+        if args.learning_queue and not (args.approved_copy or args.media_only):
+            from workflow_learning import after_checkpoint
+            after_checkpoint(work, state, run, review, args.learning_queue, args.learning_evidence)
         print(json.dumps(review, ensure_ascii=False, indent=2))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
         print(f"Dog story workflow rejected: {exc}", file=sys.stderr)

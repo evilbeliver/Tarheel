@@ -400,6 +400,8 @@ def main():
     parser.add_argument("directory", type=Path, help="authorized local work directory")
     parser.add_argument("manifest", nargs="?", help="work-relative JSON manifest to commit")
     parser.add_argument("--expect-revision", type=int)
+    parser.add_argument("--learning-queue", type=Path, help="review the saved run in this local incident queue")
+    parser.add_argument("--learning-evidence", choices=("replay", "recorded"), default="replay")
     args = parser.parse_args()
     try:
         work = WorkRecord(args.directory)
@@ -426,6 +428,9 @@ def main():
             state, report, actions = run.project(revision, datetime.now(timezone.utc).isoformat(),
                                                  legacy_receipt_counts=legacy_receipt_counts)
             work.commit(previous, state)
+        if args.learning_queue:
+            from workflow_learning import after_checkpoint
+            after_checkpoint(work, state, run, report, args.learning_queue, args.learning_evidence)
         print(json.dumps({"revision": revision, "plan": run.plan_for_review(state, report), "report": report,
                           "next_actions": actions}, ensure_ascii=False, indent=2))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, StopIteration) as exc:

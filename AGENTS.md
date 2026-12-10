@@ -22,6 +22,7 @@ Read all four Foundation files before executing either workflow. [Approval Rules
 | [Critique](02-Agents/Critique-Agent.md) | Independently check facts, brand, platform and CTA | Findings and decision |
 | [Image](02-Agents/Image-Agent.md) | Create weekly art or prepare authentic dog media | Candidate for human approval |
 | [Publishing](02-Agents/Publishing-Agent.md) | Execute only approved payloads using the established integration | Receipts and verification |
+| [Workflow Learning](02-Agents/Workflow-Learning-Agent.md) | Review saved workflow evidence and prepare proposals for owner review | Local incident and proposal records |
 
 These are roles, not running agents. The preparer cannot self-approve on behalf of an authorized reviewer. Critique is not human approval.
 

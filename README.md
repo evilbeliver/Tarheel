@@ -51,6 +51,8 @@ flowchart TD
     Drive -. file and access evidence .-> Checkpoint
     Slack -. thread readback and permalink .-> Checkpoint
     Checkpoint --> Resume["Weekly and dog-story coordinators replay records and report next actions"]
+    Checkpoint -. opt-in review .-> Learning["Workflow Learning Agent records incidents and proposes fixes"]
+    Learning --> Owner["Owner reviews proposals"]
 ```
 
 The role guides define who prepares and reviews each artifact. The Python coordinators validate supplied evidence, save local checkpoints, and report the next eligible step. Their `offline_mock` mode replays simulated receipts. Authorized operators use the connected Slack, Metricool, and Google Drive tools for real actions and verify the results in those services. [Orchestration](04-Workflows/Shared/Orchestration.md) · [State and evidence](04-Workflows/Shared/State-Management.md)
@@ -97,6 +99,21 @@ python3 -B 04-Workflows/dog_story_workflow.py /path/to/story --approved-copy fac
 ```
 
 Use `--approved-copy instagram` for the Instagram caption and receipt. Keep credentials, private source evidence, and media in authorized storage. See the [backup and restore procedure](04-Workflows/Shared/State-Management.md#backup-and-restore) for saved work records.
+
+## Review a run for improvements
+
+Use a saved dog-story or weekly work record to review failures, corrections, and recoveries. Replay a record and list the resulting incidents and proposals with these commands.
+
+```sh
+python3 -B 04-Workflows/workflow_learning.py review /path/to/work-record
+python3 -B 04-Workflows/workflow_learning.py list
+```
+
+The queue defaults to `06-Quality/Incidents/workflow-learning/`, a Git-ignored local directory. It stores summaries and evidence references. Keep private captions, Slack content, and media in the authorized work record.
+
+To review automatically when a checkpoint is saved or resumed, add `--learning-queue /path/to/private-queue` to either coordinator. Review defaults to replay evidence. For an authorized real run, use `review /path/to/work-record --kind recorded` or add `--learning-evidence recorded` to the coordinator.
+
+The owner can approve a proposal, request a revision, keep it as a one-off, or dismiss it. Approval enables `task PROPOSAL_ID` to generate an implementation prompt for VS Code. Implementation and release require separate authorization. Record passing tests and check a subsequent run before marking a fix verified. [Workflow Learning Agent](02-Agents/Workflow-Learning-Agent.md) · [Queue and review commands](04-Workflows/Shared/Workflow-Learning.md)
 
 ## Local testing and artifacts
 
