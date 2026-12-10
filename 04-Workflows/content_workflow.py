@@ -367,6 +367,7 @@ class ContentWorkflow:
             "critique": ("critique", self.critique),
             "copy_approval": ("human", self.copy_decision),
             "copy_feedback": ("human", self.copy_decision),
+            "copy_amendment": ("human", self.copy_amendment),
             "attempt_failed": (event.get("step"), self.attempt_failed),
             "resume": ("human", self.resume),
         }.get(event["kind"], (None, None))
@@ -400,9 +401,11 @@ class ContentWorkflow:
             0 if all(cleared for cleared, _ in decisions.values()) else subject["research_failures"] + 1
         )
         subject["topic_approval"] = None
+        subject.pop("weekly_image_baselines", None)
         for platform, item in subject["items"].items():
             cleared, basis = decisions[platform]
             previous_stage = item["stage"]
+            item.pop("amendment", None)
             item["eligible"] = cleared
             if item["approval"] and item["approval"]["basis"] == basis and cleared:
                 continue
@@ -463,6 +466,13 @@ class ContentWorkflow:
             require(all(package[key] == subject["scope"][key] for key in ("date", "observance"))
                     and all(package.get(key) for key in ("objective", "angle", "image_concept", "image_prompt")),
                     "weekly text package is incomplete or belongs to another topic")
+        if amendment := item.get("amendment"):
+            previous = amendment["draft"]
+            changed = {key for key in previous.keys() | draft.keys()
+                       if key not in previous or key not in draft or previous[key] != draft[key]}
+            allowed = {"draft_revision", "caption", "character_count", "disclosure_route", "revision_note"}
+            require(changed <= allowed and changed & {"caption", "disclosure_route"},
+                    "a caption amendment must change copy or disclosure and preserve its source, CTA, and image brief")
         revision = {"draft": deepcopy(draft), "actor": event["actor"], "digest": content_digest(draft),
                     "detected": sorted(draft_checks(draft, brief)), "critique": None, "approval": None}
         item["drafts"].append(revision)
@@ -502,16 +512,38 @@ class ContentWorkflow:
             if route == "human":
                 item["manual_hold"] = True
 
-    def copy_decision(self, subject, event):
-        item = subject["items"][event["platform"]]
-        require(item["stage"] == "copy_approval", "a passing independent Critique is required before copy approval")
+    def checked_copy_decision(self, subject, item, event):
         revision = item["drafts"][item["active"]]
         draft = revision["draft"]
         require(event["actor"] != revision["actor"], "copy reviewer must be separate from the draft preparer")
         require((event["source_revision"], event["draft_revision"], event["digest"], event["scope"]) ==
                 (draft["source_revision"], draft["draft_revision"], revision["digest"], draft["scope"]),
                 "copy decision must identify the exact caption revision and scope")
-        valid_receipt(event, earliest=subject["briefs"][-1]["brief"]["as_of"])
+        earliest = subject["briefs"][-1]["brief"]["as_of"]
+        if amendment := item.get("amendment"):
+            earliest = max(earliest, amendment["at"], key=datetime.fromisoformat)
+        valid_receipt(event, earliest=earliest)
+        return revision
+
+    def copy_amendment(self, subject, event):
+        item = subject["items"][event["platform"]]
+        require(self.workflow == "weekly" and item["stage"] == "approved" and subject["topic_approval"],
+                "a caption amendment requires approved weekly copy and topic")
+        revision = self.checked_copy_decision(subject, item, event)
+        require(isinstance(event.get("reason"), str) and event["reason"].strip(), "a caption amendment needs a reason")
+        valid_receipt(event, earliest=item["approval"]["receipt"]["at"])
+        if all(entry["stage"] == "approved" for entry in subject["items"].values()):
+            approvals = {platform: self.approved_copy(entry) for platform, entry in subject["items"].items()}
+            subject.setdefault("weekly_image_baselines", []).append({"approvals": approvals, "until": event["at"]})
+        item.update(stage="writing", approval=None, active=None, writing_attempts=0, critique_attempts=0,
+                    amendment={"draft": revision["draft"], "at": event["at"]},
+                    remediation=[{"evidence": event["evidence_id"], "remediation": event["reason"]}])
+
+    def copy_decision(self, subject, event):
+        item = subject["items"][event["platform"]]
+        require(item["stage"] == "copy_approval", "a passing independent Critique is required before copy approval")
+        revision = self.checked_copy_decision(subject, item, event)
+        draft = revision["draft"]
         if event["kind"] == "copy_feedback":
             route = event.get("route")
             require(route in {"writing", "research"} and event.get("feedback"),
@@ -593,14 +625,20 @@ class ContentWorkflow:
                     record = item["drafts"][item["active"]]
                     entry["current_draft"] = {"revision": record["draft"]["draft_revision"], "digest": record["digest"]}
                 if item["approval"]:
-                    record = item["drafts"][item["approval"]["draft_index"]]
-                    entry["approved_copy"] = {"draft": deepcopy(record["draft"]), "digest": record["digest"],
-                                              "approval": deepcopy(item["approval"]["receipt"])}
+                    entry["approved_copy"] = self.approved_copy(item)
+                elif item.get("amendment"):
+                    entry["amendment_pending"] = True
                 if current:
                     entry["research_findings"] = deepcopy(current["findings"])
                 summary["items"][platform] = entry
             result["subjects"][key] = summary
         return deepcopy(result)
+
+    @staticmethod
+    def approved_copy(item):
+        record = item["drafts"][item["approval"]["draft_index"]]
+        return {"draft": deepcopy(record["draft"]), "digest": record["digest"],
+                "approval": deepcopy(item["approval"]["receipt"])}
 
     def handoff(self, subject_id, platform):
         return deepcopy(self._handoff(subject_id, platform))
@@ -629,6 +667,8 @@ class ContentWorkflow:
                     "eligible_humans": [actor for actor in self.roles["human"] if actor != current["actor"]]}
         if stage == "writing":
             skill = {"facebook": "Facebook-Writing", "instagram": "Instagram-Writing"}[platform]
+            if amendment := item.get("amendment"):
+                packet["prior_approved_draft"] = amendment["draft"]
             return {**packet, "contract": "02-Agents/Writing-Agent.md", "skill": f"03-Skills/{skill}/SKILL.md",
                     "source_brief": writing_brief(current["brief"], scope), "topic_approval": subject["topic_approval"],
                     "next_draft_revision": len(item["drafts"]) + 1}

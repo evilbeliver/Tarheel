@@ -12,6 +12,7 @@ from unittest.mock import patch
 WORKFLOWS = Path(__file__).resolve().parents[1] / "04-Workflows"
 sys.path.insert(0, str(WORKFLOWS))
 import publishing_workflow as publishing
+from image_workflow import prior_weekly_request, weekly_request
 from weekly_workflow import WeeklyRun, dates_for
 from workflow_state import WorkRecord, json_bytes
 
@@ -86,6 +87,25 @@ class WeeklyPublishingTests(unittest.TestCase):
         self.add_event("schedule_intent", at="2026-12-09T08:11:00-05:00")
         with self.assertRaisesRegex(ValueError, "already outstanding"):
             self.replay()
+
+    def test_caption_amendment_reuses_only_artwork_approved_before_it_started(self):
+        topic = {"date": self.day, "observance": "Fixture observance"}
+        scope = {"work_id": "fixture-week", "subject": self.day, "workflow": "weekly", "scope": topic,
+                 "platforms": ["facebook", "instagram"]}
+        image_brief = {"image_concept": "A Weimaraner by a window", "image_prompt": "A square photograph"}
+        authorizations = {platform: {"draft": {"weekly_copy_package": image_brief}, "digest": platform,
+                                     "approval": {"at": "2026-12-09T08:00:00-05:00"}}
+                          for platform in scope["platforms"]}
+        brief = {"findings": []}
+        original = weekly_request(scope, brief, authorizations)
+        request = {**scope, "stage": "held", "pending_copy_amendment": True}
+        baseline = {"approvals": authorizations, "until": "2026-12-09T08:15:00-05:00"}
+        workflow = SimpleNamespace(subjects={self.day: {"weekly_image_baselines": [baseline]}},
+                                   current_research=lambda _: brief)
+        record = {"candidate": {"request_digest": original["request_digest"]}, "approval": {"at": "2026-12-09T08:10:00-05:00"}}
+        self.assertEqual(prior_weekly_request(workflow, request, record), original)
+        record["approval"]["at"] = "2026-12-09T08:16:00-05:00"
+        self.assertEqual(prior_weekly_request(workflow, request, record), request)
 
 
 class CheckpointTests(unittest.TestCase):

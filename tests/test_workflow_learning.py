@@ -3,6 +3,7 @@
 import io
 import json
 from pathlib import Path
+from shutil import copytree
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -11,6 +12,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "04-Workflows"))
 import workflow_learning as learning
+import dog_story_workflow
 from workflow_state import WorkRecord
 
 
@@ -73,6 +75,64 @@ class LearningTests(unittest.TestCase):
         self.assertEqual(output["incidents"][0]["disposition"], "one_off")
         self.assertNotIn("Private direction", (self.queue / "state.json").read_text())
         self.assertEqual(work.load(), state)
+
+    def test_same_manifest_reuses_saved_run_with_learning_enabled(self):
+        work, state, run = self.checkpoint("story")
+        work.path("manifest.json").write_text(json.dumps(state["records"]))
+        with patch.object(dog_story_workflow, "load_run", return_value=(run, {})), \
+                patch.object(learning, "collect", return_value=[self.signal(state)]):
+            for expected in (0, 1):
+                args = ["dog_story_workflow.py", str(work.root), "manifest.json", "--expect-revision", str(expected),
+                        "--learning-queue", str(self.queue)]
+                with patch.object(sys, "argv", args), patch.object(sys, "stdout", io.StringIO()):
+                    self.assertEqual(dog_story_workflow.main(), 0)
+        self.assertEqual(work.load(), state)
+        self.assertEqual(WorkRecord(self.queue).load()["revision"], 1)
+
+    def test_distinct_replays_with_same_intake_keep_their_own_checkpoints(self):
+        first, original, run = self.checkpoint("story")
+        second, initial, _ = self.checkpoint("other-work-directory")
+        fork = {**initial, "work_id": original["work_id"], "revision": 2}
+        second.commit(initial, fork)
+        a = self.review(first, original, run, [self.signal(original)])["incidents"][0]
+        b = self.review(second, fork, run, [{**self.signal(fork), "status": "recovered"}])["incidents"][0]
+        self.assertNotEqual(a["id"], b["id"])
+        self.assertEqual(self.review(second, fork, run, [self.signal(fork)])["incidents"][0]["id"], b["id"])
+        self.assertEqual(self.review(first, original, run)["incidents"], [a])
+        for item in WorkRecord(self.queue).load()["incidents"].values():
+            evidence = WorkRecord(item["work_directory"])
+            for key in ("first_checkpoint", "checkpoint", "first_reference", "reference"):
+                evidence.bytes(item[key])
+        restored = WorkRecord(copytree(second.root, self.root / "restored"))
+        result = self.review(restored, fork, run, [self.signal(fork)])["incidents"][0]
+        self.assertEqual(result["id"], b["id"])
+        self.assertEqual(result["work_directory"], str(restored.root))
+
+    def test_copy_recovery_requires_the_original_approved_digest(self):
+        work, state, run = self.checkpoint("story")
+        ref = state["records"]["content"]
+        state["subjects"]["story"]["platforms"]["facebook"] = {"copy_approval": {
+            "status": "approved", "scope_digest": "original-copy", "receipt": ref}}
+        original = {**state, "revision": 2}
+        work.commit(work.load(), original)
+        run.workflow = SimpleNamespace(status=lambda: {"subjects": {"story": {"items": {
+            "facebook": {"approved_copy": {"digest": "original-copy", "draft": {"draft_revision": 1}}}}}}})
+        feedback = {"id": "unavailable", "actor": "fixture-owner", "pattern": "approved_copy_unavailable",
+                    "subject": "story", "scope": "facebook", "artifact_revision": 1, "evidence_kind": "replay",
+                    "evidence_id": "fixture-copy-note", "expected": "Exact copy", "observed": "Copy missing"}
+        work.path("feedback.json").write_text(json.dumps(feedback))
+        learning.capture_feedback(work, original, run, "feedback.json", "replay")
+        recovered = self.review(work, original, run)["incidents"][0]
+        self.assertEqual((recovered["status"], recovered["after"]), ("recovered", ref))
+        self.assertEqual(self.review(work, original, run)["incidents"], [recovered])
+
+        changed = json.loads(json.dumps(original))
+        changed["revision"] = 3
+        changed["subjects"]["story"]["platforms"]["facebook"]["copy_approval"]["scope_digest"] = "replacement-copy"
+        work.commit(original, changed)
+        self.assertEqual(self.review(work, changed, run)["incidents"][0]["status"], "recovered")
+        self.queue = self.root / "fresh-review"
+        self.assertEqual(self.review(work, changed, run)["incidents"][0]["status"], "open")
 
     def test_task_needs_owner_approval_for_exact_scope_and_later_evidence(self):
         work, state, run = self.checkpoint("river-cash")

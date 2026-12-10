@@ -549,7 +549,7 @@ def main():
             base = previous["revision"] if previous else 0
             manifest = json.loads(work.path(args.manifest).read_bytes())
             if previous and previous["records"] == manifest and args.expect_revision in {base, base - 1}:
-                _, review = load_run(work, previous)
+                run, review = load_run(work, previous)
             else:
                 require(args.expect_revision == base, f"expected current revision {base}")
                 run = DogStoryRun(work, manifest)

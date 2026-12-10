@@ -60,33 +60,42 @@ def eligible_sources(refs, dog_ids, source_ids, holds):
     return eligible
 
 
+def weekly_request(request, brief, approvals):
+    blocked, _ = holds_for(brief, request, set(), IMAGE_STEPS)
+    if blocked:
+        return held(request, "Research holds image preparation for this scope.")
+    briefs = {(draft["weekly_copy_package"]["image_concept"], draft["weekly_copy_package"]["image_prompt"])
+              for draft in (record["draft"] for record in approvals.values())}
+    if len(briefs) != 1:
+        return held(request, "Approved platform copy contains conflicting image briefs for this date.")
+    concept, prompt = next(iter(briefs))
+    request = {**request, "image_concept": concept, "image_prompt": prompt, "layout": "single", "origin": "generated",
+               "copy_digests": {platform: record["digest"] for platform, record in approvals.items()},
+               "latest_copy_approval_at": max((record["approval"]["at"] for record in approvals.values()),
+                                              key=datetime.fromisoformat),
+               "brand_logo": {"path": LOGO_PATH.as_posix(), "sha256": file_digest(PROJECT_ROOT / LOGO_PATH)}}
+    return {**request, "request_digest": content_digest(request), "stage": "prepare_image"}
+
+
 def build_request(workflow, subject_id, media=None, *, available_originals=None):
     status = workflow.status()["subjects"][subject_id]
     request = {"work_id": workflow.work_id, "subject": subject_id, "workflow": workflow.workflow,
                "scope": status["scope"], "platforms": sorted(status["items"])}
-    if any(item["stage"] != "approved" for item in status["items"].values()):
+    if workflow.workflow == "weekly" and media == "video":
+        return held(request, "Weekly artwork uses the approved individual image brief.")
+    pending = [item for item in status["items"].values() if item["stage"] != "approved"]
+    if pending:
+        if workflow.workflow == "weekly" and all(item.get("amendment_pending") for item in pending):
+            request["pending_copy_amendment"] = True
         return held(request, "All intended platform captions need current copy approval.")
     approvals = {platform: item["approved_copy"] for platform, item in status["items"].items()}
+    brief = workflow.current_research(subject_id)
+    if workflow.workflow == "weekly":
+        return weekly_request(request, brief, approvals)
+
     request["copy_digests"] = {platform: record["digest"] for platform, record in approvals.items()}
     request["latest_copy_approval_at"] = max((record["approval"]["at"] for record in approvals.values()),
                                              key=datetime.fromisoformat)
-    brief = workflow.current_research(subject_id)
-    if workflow.workflow == "weekly":
-        if media == "video":
-            return held(request, "Weekly artwork uses the approved individual image brief.")
-        blocked, _ = holds_for(brief, request, set(), IMAGE_STEPS)
-        if blocked:
-            return held(request, "Research holds image preparation for this scope.")
-        briefs = {(draft["weekly_copy_package"]["image_concept"], draft["weekly_copy_package"]["image_prompt"])
-                  for draft in (record["draft"] for record in approvals.values())}
-        if len(briefs) != 1:
-            return held(request, "Approved platform copy contains conflicting image briefs for this date.")
-        concept, prompt = next(iter(briefs))
-        request.update(image_concept=concept, image_prompt=prompt, layout="single", origin="generated")
-        request["brand_logo"] = {"path": LOGO_PATH.as_posix(), "sha256": file_digest(PROJECT_ROOT / LOGO_PATH)}
-        request["request_digest"] = content_digest(request)
-        return {**request, "stage": "prepare_image"}
-
     dog_ids = set(request["scope"]["dog_ids"])
     source_ids = {source["id"] for source in brief["sources"]}
     photo_refs = brief["dog"].get("photo_references", [])
@@ -284,8 +293,24 @@ def check_candidate(request, candidate, asset_path, originals):
                     "an original mark is only valid on an unchanged single source photo")
 
 
+def prior_weekly_request(workflow, request, record):
+    subject = request["subject"]
+    baseline_request = {key: request[key] for key in ("work_id", "subject", "workflow", "scope", "platforms")}
+    for baseline in reversed(workflow.subjects[subject].get("weekly_image_baselines", [])):
+        if datetime.fromisoformat(record["approval"]["at"]) > datetime.fromisoformat(baseline["until"]):
+            continue
+        prior = weekly_request(baseline_request, workflow.current_research(subject), baseline["approvals"])
+        if prior.get("request_digest") == record["candidate"]["request_digest"]:
+            return prior
+    return request
+
+
 def evaluate(workflow, request, record, asset, originals):
     candidate = record["candidate"]
+    if (request["workflow"] == "weekly" and (request["stage"] == "prepare_image" or request.get("pending_copy_amendment"))
+            and record.get("approval")
+            and request.get("request_digest") != candidate["request_digest"]):
+        request = prior_weekly_request(workflow, request, record)
     check_candidate(request, candidate, asset, originals)
     digest = content_digest(candidate)
     medium = "video" if request["origin"] == "authentic_video" else "image"

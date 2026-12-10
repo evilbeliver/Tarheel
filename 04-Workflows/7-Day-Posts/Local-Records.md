@@ -23,6 +23,12 @@ Set `work_id` to the weekly ID and `owner` to the owner's actor ID in the truste
 
 `skips` maps a date to the owner's explicit `approved` decision. Include `date`, `action: "skip"`, `actor`, `at`, and `evidence_id`. To change a topic, append its Research revision and screened proposal, then record the owner's approval for the replacement. Preserve approved copy for independent dates. A date with recorded scheduling attempts needs separate reconciliation and authorization before changing the attempted payload.
 
+## Caption amendments
+
+When approved wording needs to change before that platform is submitted, append a `copy_amendment` event to the [Content transcript](../Content-Workflow.md#record-and-handoffs). Bind it to the current date, platform and approved draft digest. Append the revised draft, a passing independent Critique, and a fresh human copy approval. Keep the existing topic and other platform's approval. If the exact shared artwork was reviewed and approved before the amendment, its approval is reusable against the same image brief and bytes. New artwork follows the current copy approvals.
+
+An existing schedule on the other platform retains its original operation and readback. Record fresh preflight evidence and authorization for the amended platform's new operation digest before submitting it. An attempted schedule on the amended platform requires its original operation to be reconciled through the [recovery procedure](../Shared/Failure-Recovery.md#reconciliation-and-retry).
+
 ## Checkpoints and recovery
 
 The coordinator validates the seven dates, actor scope, recorded evidence hashes and next steps before writing `state.json`. It retains a digest-bound state snapshot for each checkpoint. To continue a partial schedule, reload the saved record and append an exact planner readback or reconciliation receipt for the unresolved platform. Keep the Publishing record’s historical preflight timestamp for replay. Missing approvals hold the affected step. Stale revisions, changed evidence bytes and reused receipt IDs with different evidence prevent a checkpoint. Keep all referenced files available for replay and archival.

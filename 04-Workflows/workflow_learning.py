@@ -3,6 +3,7 @@
 import argparse
 from copy import deepcopy
 from datetime import datetime
+from functools import lru_cache
 import json
 from pathlib import Path
 import re
@@ -134,6 +135,21 @@ def recovery_reference(incident, state, review):
     return None
 
 
+def approved_copy_recovery(work, state, run, signal):
+    subject, platform = signal["subject"], signal["scope"]
+    original = work.read(signal["checkpoint"])
+    first = original["subjects"][subject]["platforms"].get(platform, {}).get("copy_approval", {})
+    current = state["subjects"][subject]["platforms"].get(platform, {}).get("copy_approval", {})
+    if current.get("status") != "approved" or not first.get("scope_digest"):
+        return None
+    approved = run.workflow.status()["subjects"][subject]["items"][platform]["approved_copy"]
+    if first["scope_digest"] == current.get("scope_digest") == approved["digest"] and (
+        signal["artifact_revision"] in (None, approved["draft"]["draft_revision"])
+    ):
+        return current["receipt"]
+    return None
+
+
 def review_run(work, state, run, review, queue, *, kind="replay"):
     require(kind in {"replay", "recorded"}, "invalid learning evidence kind")
     run_origin = origin(run, state, work, kind)
@@ -144,6 +160,22 @@ def review_run(work, state, run, review, queue, *, kind="replay"):
     store = open_store(queue)
     previous = checked_store(store)
     updated = deepcopy(previous) if previous else {"incidents": {}, "proposals": {}}
+    by_scope = {}
+    for incident in updated["incidents"].values():
+        by_scope.setdefault(incident.get("scope_id", incident["id"]), []).append(incident)
+
+    @lru_cache(maxsize=None)
+    def has_evidence(path, digest):
+        try:
+            work.bytes({"path": path, "sha256": digest})
+        except (OSError, ValueError):
+            return False
+        return True
+
+    def shares_checkpoints(incident):
+        return all(has_evidence(ref["path"], ref["sha256"])
+                   for ref in (incident["first_checkpoint"], incident["checkpoint"]))
+
     observed_ids = set()
     signals = collect(work, state, run, review)
     signals.extend(item for item in feedback_signals(work, state) if item["evidence_kind"] == kind)
@@ -152,27 +184,43 @@ def review_run(work, state, run, review, queue, *, kind="replay"):
         identity.update({key: signal[key] for key in ("pattern", "stage", "subject", "scope", "event_id")})
         if signal["pattern"] == "image_defect":
             identity["artifact_revision"] = signal["artifact_revision"]
-        incident_id = content_digest(identity)
+        scope_id = content_digest(identity)
+        previous_signal = next((item for item in by_scope.get(scope_id, []) if shares_checkpoints(item)), None)
+        if previous_signal:
+            incident_id = previous_signal["id"]
+        elif scope_id in by_scope:
+            incident_id = content_digest((scope_id, checkpoint["sha256"]))
+        else:
+            incident_id = scope_id
         observed_ids.add(incident_id)
-        previous_signal = updated["incidents"].get(incident_id)
         if previous_signal and previous_signal["last_revision"] > state["revision"]:
             continue
         incident = {**run_origin, **signal, "id": incident_id, "last_revision": state["revision"],
-                    "checkpoint": signal.get("checkpoint", checkpoint),
+                    "checkpoint": checkpoint,
                     "observed_at": previous_signal["observed_at"] if previous_signal else state["updated_at"],
                     "first_checkpoint": previous_signal["first_checkpoint"] if previous_signal else signal.get("checkpoint", checkpoint),
                     "first_reference": previous_signal["first_reference"] if previous_signal else signal["reference"]}
-        if signal["status"] == "recovered" and not incident.get("after"):
+        if incident_id != scope_id:
+            incident["scope_id"] = scope_id
+        if signal["pattern"] == "approved_copy_unavailable" and signal["status"] == "open":
+            recovered = approved_copy_recovery(work, state, run, signal)
+            earlier = previous_signal.get("after") if previous_signal else None
+            if earlier and has_evidence(earlier["path"], earlier["sha256"]):
+                recovered = earlier
+            if recovered:
+                incident.update(status="recovered", after=recovered)
+        if incident["status"] == "recovered" and not incident.get("after"):
             incident["after"] = signal["reference"]
         updated["incidents"][incident_id] = incident
     for incident_id, incident in updated["incidents"].items():
         if incident_id in observed_ids or any(
             incident[key] != run_origin[key] for key in ("work_id", "intake", "owner", "workflow", "evidence_kind")
-        ):
+        ) or not shares_checkpoints(incident):
             continue
         if incident["status"] == "open" and state["revision"] >= incident["last_revision"]:
             if recovered := recovery_reference(incident, state, review):
-                incident.update(status="recovered", after=recovered, checkpoint=checkpoint, last_revision=state["revision"])
+                incident.update(status="recovered", after=recovered, checkpoint=checkpoint,
+                                last_revision=state["revision"], work_directory=str(work.root))
         observed_ids.add(incident_id)
 
     groups = {}

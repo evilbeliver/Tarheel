@@ -150,6 +150,8 @@ class WeeklyRun:
             require(self.ledger[field] == previous.ledger[field], "Content authority or subject scope changed")
         events = previous.ledger["events"]
         require(self.ledger["events"][:len(events)] == events, "Content events must be append-only")
+        amended = {(event["subject"], event["platform"]) for event in self.ledger["events"][len(events):]
+                   if event["kind"] == "copy_amendment"}
         for day, revisions in previous.plan["days"].items():
             require(self.plan["days"].get(day, [])[:len(revisions)] == revisions, "screened plan revisions must be append-only")
         for day, old in previous.publishing_records.items():
@@ -159,6 +161,7 @@ class WeeklyRun:
             new = self.publishing_records.get(day, {})
             require(new.get("events", [])[:len(events)] == events, "preserve all recorded publishing receipts")
             for platform in {event["platform"] for event in events}:
+                require((day, platform) not in amended, "reconcile the original attempted schedule before amending its platform caption")
                 for field in ("submissions", "preflight", "schedule_authorizations"):
                     require(new[field][platform] == old[field][platform], "an attempted schedule requires its original authorized operation")
 
@@ -273,12 +276,12 @@ class WeeklyRun:
                 row.update(status="held", notes=[subject["research"]["reason"]])
             action("research", source_ref=self.records["weekly_input"])
             return
-        all_approved = True
+        pending = {}
         for platform, item in current["items"].items():
             stage = item["stage"]
             if stage == "approved":
                 continue
-            all_approved = False
+            pending[platform] = item
             if item["remediation"] or stage in {"research_hold", "retry_exhausted", "human_hold"}:
                 row["status"] = "held"
                 row["notes"].append(f"{platform.capitalize()} needs review or remediation.")
@@ -287,12 +290,19 @@ class WeeklyRun:
                 fields = {"platform": platform, "content_ref": self.records["content"]}
             if stage != "topic_approval" or not any(a["step"] == stage and a["date"] == day for a in actions):
                 action(stage, **fields)
-        if not all_approved:
-            require(not self.publishing_records.get(day, {}).get("events"), "a previously attempted date needs reconciliation before changing copy")
-            return
+        attempts = self.publishing_records.get(day, {}).get("events", [])
+        if pending:
+            scoped_amendment = all(item.get("amendment_pending") for item in pending.values())
+            require(not attempts or scoped_amendment and all(event["platform"] not in pending for event in attempts),
+                    "a previously attempted platform needs reconciliation before changing copy")
+            if not scoped_amendment:
+                return
         request = image.build_request(self.workflow, day)
         media, reference = self.media(day, request)
-        if request["stage"] == "held" or (media and media["stage"] == "image_held"):
+        if pending and (not media or media["stage"] != "image_approved"):
+            require(not attempts, "preserve and reconcile attempted schedules before changing their approved media")
+            return
+        if (request["stage"] == "held" and not pending) or (media and media["stage"] == "image_held"):
             row.update(status="held", notes=[request.get("reason") or media.get("reason", "Image review found a defect.")])
             action("resolve_image", content_ref=self.records["content"])
         elif not media:
@@ -319,7 +329,7 @@ class WeeklyRun:
                 return
             row["image_sha256"] = digest
         operations = self.scheduling(day, media, protect_readbacks_from=protect_readbacks_from)
-        if media and media["stage"] == "image_approved" and not operations:
+        if media and media["stage"] == "image_approved" and not operations and not pending:
             action("schedule_preflight", media_ref=reference)
         for platform, operation in operations.items():
             stage = operation["stage"]
@@ -340,6 +350,8 @@ class WeeklyRun:
                 result.update(planner_id=operation["planner_id"], scheduled_at=operation["payload"]["scheduled_at"], readback_ref=ref)
             if stage == "published_verified":
                 result.update(post_id=operation["post_id"], published_at=operation["published_at"])
+            if platform in pending:
+                continue
             if conflict := operation.get("readback_conflict"):
                 result["readback_conflict"] = conflict
                 row["notes"].append(f"{platform.capitalize()}: {conflict}")

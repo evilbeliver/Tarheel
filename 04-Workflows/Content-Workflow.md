@@ -37,6 +37,7 @@ For weekly Facebook, `draft.disclosure_route` records `caption` or a verified na
 | `critique` | Platform, exact draft `digest`, and scoped Critique `report`. On failure include the remediation `route` as `writing`, `research`, or `human`. Each finding has evidence and failed findings include a proposed repair. |
 | `copy_approval` | An authorized human records `decision: "approved"`, platform, source and draft revisions, digest, scope, timestamp and evidence ID after an independent Critique pass. |
 | `copy_feedback` | An authorized human identifies the same exact review scope and records specific `feedback` and a `route` to Writing or Research. The affected draft returns to review after repair. |
+| `copy_amendment` | An authorized human reopens one approved weekly caption using its platform, source and draft revisions, digest and exact scope. Include `reason`, `at`, and `evidence_id`. Append a new draft revision, independent Critique, and new copy approval. |
 | `attempt_failed` | Step, reason, current source revision, and platform where applicable. For Critique also provide the draft revision and digest. Check for a previously recorded outcome before recording a timeout. |
 | `resume` | An authorized human records a reason, timestamp and evidence ID to reopen the affected scope after exhaustion or a human hold. Use `step: "research"` for the subject's Research budget, or the affected platform for Writing or Critique. |
 
@@ -47,6 +48,8 @@ Apply repairs at the cited scope. A Writing repair creates a new draft revision.
 This phase uses at most three attempts per budget. Failed or incomplete Research attempts count against the subject's unresolved Research. Writing counts submissions and reported failures per platform within the review cycle. Critique counts attempts against the exact draft. An exhausted step returns a human gate. A new brief cannot reset an unapproved item's exhausted Writing or Critique budget. Exact event replays are idempotent and a changed payload using the same event ID is rejected.
 
 Platform repairs preserve the other platform's approved copy. Submit material evidence changes to each affected subject. Research updates preserve an approved revision when its scoped copy basis is unchanged. Changed evidence or withdrawn clearance returns the affected scope to the applicable gate and retains the previous draft, critique and approval receipt in the work record. Caption or text-package changes require a new draft digest, an independent review, and fresh human approval.
+
+A weekly `copy_amendment` allows changes to caption wording and disclosure, along with the corresponding Instagram character count and revision note. Keep the topic, source revision, fact references, CTA and image brief. The approved caption and decision remain in the transcript. [Weekly scheduling and artwork rules](7-Day-Posts/Local-Records.md#caption-amendments)
 
 The runner trusts the supplied actor list and evidence IDs as input from an authorized operator. A digest binds a decision to the exact submitted draft. It does not authenticate a person or establish that a cited source is live or correct.
 

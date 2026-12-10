@@ -73,6 +73,7 @@ def approved_media(workflow, subject, configs, base, *, references=None):
         checked = evaluate(workflow, request, record, media_path(config["file"]), originals)
         require(checked["stage"] == ("video_approved" if video else "image_approved"),
                 f"{name} has no current media approval")
+        request = checked["request"]
         result[name] = {"kind": "video" if video else "image", "candidate_digest": checked["candidate_digest"],
                         "sha256": checked["candidate"]["sha256"], "origin": request["origin"],
                         "approved_at": checked["approval"]["at"], "platforms": request["platforms"],
