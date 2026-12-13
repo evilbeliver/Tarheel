@@ -53,9 +53,10 @@ venv/
 # Node (if tooling is added later)
 node_modules/
 
-# Local media output and incident records
+# Local media output, incident records, and work records
 /generated_images/
 /06-Quality/Incidents/
+/07-Workspace/
 
 # Restricted live connector reference
 /operator-reference.local.md
