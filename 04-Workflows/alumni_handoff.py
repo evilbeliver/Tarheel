@@ -1,4 +1,4 @@
-"""Replay the independent alumni website channel message and Drive copy."""
+"""Replay the alumni website Slack handoff and historical Drive receipts."""
 
 from copy import deepcopy
 
@@ -22,9 +22,10 @@ def check_successor(previous, updated):
                 "preserve the exact alumni website scope after an attempted handoff")
 
 
-def website_plans(config, base, policy):
-    results = {"slack": {"status": "pending", "reason": "Verify the alumni website channel and reviewer access to both Drive links."},
-               "drive": {"status": "pending", "reason": "The Website-Alum Drive folder or placement is unverified."}}
+def website_plans(config, base, policy, *, historical=False):
+    results = {"slack": {"status": "pending", "reason": "Verify the alumni website channel and reviewer access to both Drive links."}}
+    if historical:
+        results["drive"] = {"status": "pending", "reason": "The Website-Alum Drive folder or placement is unverified."}
     if not base:
         results["slack"]["reason"] = "Verify the story record and approved image in Drive first."
         return results
@@ -50,14 +51,18 @@ def website_plans(config, base, policy):
             "work_id": plan["work_id"], "channel_id": CHANNEL, "drive_operation_id": base["operation_id"], "text": text,
             "send_args": {"channel_id": CHANNEL, "message": text, "unfurl_app_links": False}}}
 
+    if not historical:
+        return results
+
     folder = policy["drive_folders"].get("website_alum")
     destination = config.get("drive_destination")
     if destination:
         require(destination.get("actor") == policy["owner"] and destination.get("evidence_id")
-                and destination.get("folder_id") and (not folder or destination["folder_id"] == folder),
+                and publishing.valid_drive_folder_id(destination.get("folder_id")) and destination["folder_id"] != CHANNEL
+                and (not folder or destination["folder_id"] == folder),
                 "Website-Alum Drive destination needs matching verified owner evidence")
         folder = destination["folder_id"]
-    if folder and folder != plan["folders"]["dog_records"]:
+    if publishing.valid_drive_folder_id(folder) and folder not in {CHANNEL, plan["folders"]["dog_records"]}:
         if plan["folders"].get("website_alum") == folder:
             results["drive"] = {"status": "verified", "combined_receipt": True}
         else:
@@ -68,14 +73,14 @@ def website_plans(config, base, policy):
     return results
 
 
-def replay(record, outcome, policy):
-    config = record["alumni_website"]
-    events = config.get("events", [])
+def replay(record, outcome, policy, *, historical=False):
+    config = record.get("alumni_website", {})
+    events = [event for event in config.get("events", []) if historical or event["target"] != "drive"]
     base_id = config.get("drive_operation_id")
     require(not events or base_id, "website attempts must bind a verified story Drive operation")
     base = next((handoff for handoff in (outcome["handoff"], *outcome["previous_handoffs"])
                  if handoff["drive"] == "verified" and (not base_id or handoff["operation_id"] == base_id)), None)
-    results = website_plans(config, base, policy)
+    results = website_plans(config, base, policy, historical=historical)
     attempts = publishing.HandoffAttempts()
     actors = record.get("trusted_handoff", {}).get("actors", [])
     seen = {}
@@ -103,7 +108,7 @@ def replay(record, outcome, policy):
             if target == "slack":
                 require(event.get("channel_id") == CHANNEL and event.get("thread_ts") is None
                         and type(event.get("match_count")) is int and event["match_count"] == 1
-                        and event.get("observed_text") == plan["text"]
+                        and publishing.slack_readback_text(event) == plan["text"]
                         and publishing.slack_message_link(event.get("reply_permalink"), CHANNEL, event["reply_id"], policy["slack_host"]),
                         "website Slack readback must identify one exact channel message and permalink")
             else:

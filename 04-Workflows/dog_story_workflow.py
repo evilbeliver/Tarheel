@@ -11,10 +11,12 @@ import content_workflow as content
 import dog_story_rules as rules
 import image_workflow as image
 import publishing_workflow as publishing
-from workflow_state import SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSIONS, WorkRecord, approval, schedule_state
+from weekly_posting_plan import posting_plan_evidence
+from workflow_state import SUPPORTED_SCHEMA_VERSIONS, WorkRecord, approval, schedule_state
 
 
 require = content.require
+SCHEMA_VERSION = "1.1"
 RECORDS = {"dog_intake", "dog_policy", "dog_slots", "content", "media", "publishing"}
 MEDIA_ACTIONS = {"prepare_image", "prepare_video", "resolve_media", "image_review", "image_approval",
                  "image_held", "video_review", "video_approval", "video_held"}
@@ -228,7 +230,26 @@ class DogStoryRun:
                     result[platform].append(when)
         return result
 
-    def replay_publishing(self, media, duplicate_holds):
+    def combined_alumni_drive_attempt(self):
+        record = self.publishing or {}
+        return (self.intake["story"] == "alumni" and "website_alum" in record.get("handoff", {}).get("folders", {})
+                and any(event["kind"] in {"drive_intent", "drive_readback"} for event in record.get("events", [])))
+
+    def check_alumni_route(self, previous):
+        if self.intake["story"] != "alumni" or not self.publishing:
+            return
+        old = (previous.publishing if previous else None) or {}
+        website_events = self.publishing.get("alumni_website", {}).get("events", [])
+        old_website_events = old.get("alumni_website", {}).get("events", [])
+        require(not any(event["target"] == "drive" for event in website_events[len(old_website_events):]),
+                "alumni website handoffs use the shared Drive links in #website-alum")
+        if self.combined_alumni_drive_attempt():
+            require(previous and previous.combined_alumni_drive_attempt()
+                    and not any(event["kind"] == "drive_intent"
+                                for event in self.publishing["events"][len(old["events"]):]),
+                    "new alumni Drive handoffs use only the shared dog-story folder")
+
+    def replay_publishing(self, media, duplicate_holds, *, historical=False):
         record = self.publishing
         if record is None:
             return None
@@ -268,7 +289,8 @@ class DogStoryRun:
         roles = {"dog_records"}
         story = self.intake["story"]
         separate_website = "alumni_website" in record and record.get("handoff", {}).get("folders", {}).keys() == roles
-        if not separate_website and (destination := publishing.website_destination(story)):
+        legacy_destination = (historical and not separate_website) or self.combined_alumni_drive_attempt()
+        if destination := publishing.website_destination(story, historical=legacy_destination):
             roles.add(destination)
         requirements = {"thread": self.intake["thread"], "slack_host": self.policy["slack_host"],
                         "folders": {role: self.policy["drive_folders"].get(role) for role in sorted(roles)},
@@ -278,8 +300,8 @@ class DogStoryRun:
         outcome = publishing.replay_mock(self.workflow, self.subject, record, self.work.root,
                                          platform_holds=holds, handoff_requirements=requirements,
                                          media_references={reference["path"]: reference for reference in self.records["media"].values()})
-        if "alumni_website" in record:
-            outcome["alumni_website"] = alumni_handoff.replay(record, outcome, self.policy)
+        if "alumni_website" in record or (story == "alumni" and not historical):
+            outcome["alumni_website"] = alumni_handoff.replay(record, outcome, self.policy, historical=historical)
         return outcome
 
     def retain_approvals(self, state):
@@ -298,7 +320,7 @@ class DogStoryRun:
     def project(self, revision, updated_at, *, schema_version=SCHEMA_VERSION):
         content.timestamp(updated_at)
         require(type(revision) is int and revision > 0, "invalid state revision")
-        require(schema_version in SUPPORTED_SCHEMA_VERSIONS, "unsupported workflow checkpoint schema version")
+        require(schema_version in (SCHEMA_VERSION, *SUPPORTED_SCHEMA_VERSIONS), "unsupported workflow checkpoint schema version")
         reference = self.records["content"]
         scope = {"story": self.intake["story"], "dog_ids": self.intake["dog_ids"]}
         if self.brief:
@@ -312,7 +334,7 @@ class DogStoryRun:
                  "revision": revision, "updated_at": updated_at, "records": self.records, "subjects": {self.subject: subject}}
         actions = []
         review = {"work_id": state["work_id"], "mode": state["mode"], "scope": scope, "revision": revision,
-                  "next_actions": actions,
+                  "next_actions": actions, "posting_plan_evidence": posting_plan_evidence(self.work, self.intake),
                   "platforms": {}, "slots": {}, "drive": {"status": "pending"}, "slack": {"status": "pending"}}
         if self.brief and not self.research_reason:
             sources = self.brief["slack_evidence"]
@@ -368,13 +390,17 @@ class DogStoryRun:
         if not candidates:
             actions.append(self.media_preparation_action())
         duplicate_holds = {platform: reason for platform in self.intake["platforms"]
-                           if (reason := rules.duplicate_hold(self.briefs, platform))}
+                           if (reason := rules.duplicate_hold(self.briefs, platform, owner=self.policy["owner"]))}
         review["slots"] = self.proposals(duplicate_holds)
         review["common_slots"] = sorted(set.intersection(*(set(dates) for dates in review["slots"].values())), key=publishing.eastern)
         receipt = self.records["publishing"].get(self.subject)
-        outcome = self.replay_publishing(candidates, duplicate_holds)
+        historical = schema_version != SCHEMA_VERSION
+        outcome = self.replay_publishing(candidates, duplicate_holds, historical=historical)
         if outcome:
             self.report_operations(outcome, subject, review, receipt)
+            if not historical and self.combined_alumni_drive_attempt():
+                actions[:] = [action for action in actions if action["step"] not in
+                              {"authorize_drive", "retry_drive", "review_handoff_refresh"}]
         elif any(result["stage"] in {"image_approved", "video_approved"} for result in candidates.values()):
             for platform in self.intake["platforms"]:
                 reason = duplicate_holds.get(platform)
@@ -394,6 +420,7 @@ class DogStoryRun:
             if operation.get("planner_url"):
                 review["platforms"][platform]["planner_url"] = operation["planner_url"]
             review["platforms"][platform]["evidence_ref"] = reference
+            review["platforms"][platform]["readback_coverage"] = publishing.readback_coverage(operation)
             if operation.get("reason"):
                 review["platforms"][platform]["reason"] = operation["reason"]
             if "verified_auto_publish" in operation:
@@ -496,6 +523,11 @@ def load_run(work, checkpoint):
     run = DogStoryRun(work, checkpoint["records"])
     rebuilt, review = run.project(checkpoint["revision"], checkpoint["updated_at"], schema_version=checkpoint["schema_version"])
     require(rebuilt == checkpoint and work.read(review["archive_ref"]) == checkpoint, "checkpoint differs from replayed evidence")
+    if checkpoint["schema_version"] != SCHEMA_VERSION and run.intake["story"] == "alumni":
+        # Verify the original snapshot above, then report next actions under the current route.
+        archive = review["archive_ref"]
+        _, review = run.project(checkpoint["revision"], checkpoint["updated_at"])
+        review["archive_ref"] = archive
     return run, review
 
 
@@ -553,10 +585,13 @@ def main():
             else:
                 require(args.expect_revision == base, f"expected current revision {base}")
                 run = DogStoryRun(work, manifest)
+                old = None
                 if previous:
                     old, _ = load_run(work, previous)
                     run.check_successor(old)
-                state, review = run.project(base + 1, datetime.now(timezone.utc).isoformat())
+                run.check_alumni_route(old)
+                version = SCHEMA_VERSION if run.intake["story"] == "alumni" else (previous or {}).get("schema_version", "1.0")
+                state, review = run.project(base + 1, datetime.now(timezone.utc).isoformat(), schema_version=version)
                 run.retain_approvals(state)
                 work.commit(previous, state)
         if args.learning_queue and not (args.approved_copy or args.media_only):

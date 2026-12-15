@@ -165,6 +165,24 @@ class RamboRecoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "preserve the verified original hash"):
             dogs.check_photo_recovery(current, prior)
 
+    def test_saved_photo_fallback_requires_previously_verified_bytes_and_permission(self):
+        photo = {"asset_id": "rambo-photo", "source_ids": ["foster-update"], "sha256": "a" * 64, "authorized_use": True,
+                 "retrieval": {"message_source_id": "foster-update", "slack_file_id": "FFIXTURE",
+                               "stage": "visually_verified", "evidence_id": "fixture-original-review"}}
+        prior = {"dog": {"photo_references": [photo]}, "slack_evidence": {
+                 "parent_source_id": "request", "history_source_ids": ["foster-update"], "photo_source_ids": ["foster-update"]}}
+        current = deepcopy(prior)
+        recovered = current["dog"]["photo_references"][0]
+        recovered["retrieval"]["route"] = "verified_local"
+        dogs.check_photo_recovery(current, prior)
+        photo["retrieval"]["stage"] = "located"
+        with self.assertRaisesRegex(ValueError, "prior verified bytes"):
+            dogs.check_photo_recovery(current, prior)
+        photo["retrieval"]["stage"] = "visually_verified"
+        recovered["authorized_use"] = False
+        with self.assertRaisesRegex(ValueError, "permission"):
+            dogs.check_photo_recovery(current, prior)
+
 
 class RamboSchedulingTests(unittest.TestCase):
     def test_latest_exact_owner_slot_holds_a_free_planner_slot_with_a_pending_claim(self):

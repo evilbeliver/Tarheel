@@ -76,6 +76,30 @@ class LearningTests(unittest.TestCase):
         self.assertNotIn("Private direction", (self.queue / "state.json").read_text())
         self.assertEqual(work.load(), state)
 
+    def test_linked_recovery_survives_restart_without_a_second_incident(self):
+        work, state, run = self.checkpoint("story")
+        initial = {"id": "failure", "actor": "fixture-owner", "pattern": "render_recovery", "subject": "story",
+                   "evidence_kind": "replay", "evidence_id": "fixture-failure", "expected": "Render",
+                   "observed": "Transport stopped", "scope": "still"}
+        work.path("failure.json").write_text(json.dumps(initial))
+        learning.capture_feedback(work, state, run, "failure.json", "replay")
+        first = self.review(work, state, run)["incidents"][0]
+        reopened = WorkRecord(work.root)
+        work.path("successful-recovery.json").write_text("{}")
+        after = work.reference("successful-recovery.json")
+        recovery = {**initial, "id": "recovery", "recovers": "failure", "outcome": "verified",
+                    "evidence_id": "fixture-recovery", "after": after}
+        work.path("wrong-scope.json").write_text(json.dumps({**recovery, "scope": "video"}))
+        with self.assertRaisesRegex(ValueError, "same evidence scope"):
+            learning.capture_feedback(reopened, state, run, "wrong-scope.json", "replay")
+        work.path("recovery.json").write_text(json.dumps(recovery))
+        learning.capture_feedback(reopened, state, run, "recovery.json", "replay")
+        learning.capture_feedback(reopened, state, run, "recovery.json", "replay")
+        second = self.review(reopened, state, run)["incidents"]
+        self.assertEqual(len(second), 1)
+        self.assertEqual((second[0]["id"], second[0]["status"], second[0]["after"]),
+                         (first["id"], "recovered", after))
+
     def test_same_manifest_reuses_saved_run_with_learning_enabled(self):
         work, state, run = self.checkpoint("story")
         work.path("manifest.json").write_text(json.dumps(state["records"]))

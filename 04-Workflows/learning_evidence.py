@@ -6,6 +6,12 @@
 PATTERNS = {
     "photo_recovery": ("image", "Authorized originals remain retrievable by attachment ID.",
                        "A photo access or transfer failure interrupted retrieval.", "integration"),
+    "render_recovery": ("image", "A render uses the saved layout and can be recovered after interruption.",
+                        "A cache or transport failure interrupted deterministic rendering.", "integration"),
+    "adoption_bio_exception": ("research", "The adoptable dog's exact public bio is available.",
+                               "A missing bio required a story-specific owner exception.", "exception"),
+    "drive_readback_retry": ("handoff", "Verify the existing document after write.",
+                             "The Docs readback was rate limited.", "integration"),
     "approved_copy_unavailable": ("copy_approval", "The exact approved caption is available on restart.",
                                   "An approved caption could not be recovered for the next step.", "integration"),
     "approval_requested_again": ("copy_approval", "A current approval carries forward to the next step.",

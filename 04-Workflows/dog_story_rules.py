@@ -125,10 +125,7 @@ def research_hold(brief, intake, policy):
         return "Research has not cleared the dogs, permissions or required adoption links."
     scope = {"dog_ids": intake["dog_ids"]}
     if prefix == "3":
-        urls = content.adoption_links(brief, scope)
-        pages = {(parsed.netloc.casefold(), parsed.path.rstrip("/"), parsed.query)
-                 for url in urls if (parsed := urlsplit(url)).path.rstrip("/") and parsed.netloc}
-        if len(pages) < len(intake["dog_ids"]) or not content.required_bios_present(brief, scope, urls):
+        if not content.required_bios_present(brief, scope, content.adoption_links(brief, scope)):
             return "Verify a distinct public full-bio or adoption page for every featured dog."
     return None
 
@@ -156,10 +153,18 @@ def check_photo_recovery(brief, previous):
                     "Slack recovery must keep the original file ID and source message")
             require(not earlier.get("sha256") or photo.get("sha256") == earlier["sha256"],
                     "Slack recovery must preserve the verified original hash")
+        require(retrieval.get("route") != "verified_local" or source_id is not None,
+                "local Slack recovery needs the verified source message")
         if source_id is not None:
             require(isinstance(file_id, str) and ID.fullmatch(file_id) and source_id in photo["source_ids"]
                     and source_id in checked and source_id in review.get("photo_source_ids", []),
                     "Slack attachment must identify its exact verified photo source message and file ID")
+            if retrieval.get("route") == "verified_local":
+                require(old.get("stage") == "visually_verified" and old.get("evidence_id")
+                        and (source_id, file_id) == (old.get("message_source_id"), old.get("slack_file_id"))
+                        and earlier.get("sha256") == photo.get("sha256")
+                        and earlier.get("authorized_use") is True and photo.get("authorized_use") is True,
+                        "local recovery needs prior verified bytes and permission for the same Slack attachment")
             if retrieval.get("route") == "signed_in_slack":
                 failure = retrieval.get("connector_failure", {})
                 if access and access["status"] == "expired":
@@ -188,17 +193,39 @@ def check_draft(draft, brief, story):
                     if dog["id"] in draft["scope"]["dog_ids"]), "alumni captions require the Alum name prefix")
 
 
-def duplicate_hold(briefs, platform):
+def duplicate_hold(briefs, platform, *, owner=None):
     current = briefs[-1].get("duplicate_review", {}).get(platform, {})
     if current.get("result") == "match":
         return "Research found a duplicate on this platform."
     if (current.get("result"), current.get("scheduled_checked"), current.get("published_checked")) != ("clear", True, True) or not current.get("record_refs"):
         return "Verify both scheduled and published histories for this platform."
+    coverage = current.get("history_coverage")
+    if coverage is not None:
+        cutoff = publishing.aware(briefs[-1]["as_of"])
+        for kind in ("scheduled", "published"):
+            check = coverage.get(kind, {})
+            if (check.get("complete") is not True or not check.get("provider") or not check.get("evidence_id")
+                    or check.get("platform") != platform or check.get("blind_spots")
+                    or not check.get("from") or not check.get("through")
+                    or not publishing.aware(check["from"]) <= cutoff <= publishing.aware(check["through"])):
+                return f"Verify complete {kind} history coverage for this platform."
     prior_match = next((brief for brief in reversed(briefs[:-1]) if brief.get("duplicate_review", {}).get(platform, {}).get("result") == "match"), None)
     if prior_match:
         for brief in briefs[briefs.index(prior_match) + 1:]:
             resolved = brief.get("duplicate_review", {}).get(platform, {}).get("resolved_match", {})
-            if resolved.get("source_revision") == prior_match["revision"] and resolved.get("evidence_id") and resolved.get("still_present") is False:
+            if resolved.get("source_revision") != prior_match["revision"] or not resolved.get("evidence_id"):
+                continue
+            if resolved.get("still_present") is False:
+                return None
+            repeat = resolved.get("fresh_angle_authorization", {})
+            matches = prior_match["duplicate_review"][platform].get("match_ids")
+            if (owner and matches and repeat.get("actor") == owner and repeat.get("decision") == "approved"
+                    and repeat.get("scope") == {"work_id": brief["work_id"], "platform": platform,
+                                                "dog_ids": sorted(dog["id"] for dog in brief["dog"]["identities"]),
+                                                "source_revision": prior_match["revision"], "match_ids": matches}
+                    and repeat.get("angle_evidence_id") and repeat.get("evidence_id")
+                    and coverage is not None and publishing.aware(prior_match["as_of"]) <= publishing.aware(repeat["at"])
+                    <= publishing.aware(brief["as_of"])):
                 return None
         return "Reconcile the previous duplicate match with scoped evidence."
     return None

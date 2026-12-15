@@ -81,14 +81,16 @@ def approved_media(workflow, subject, configs, base, *, references=None):
     return result
 
 
-def website_destination(story):
+def website_destination(story, *, historical=False):
+    if story == "alumni" and not historical:
+        return None
     return WEBSITE_DESTINATIONS.get("adopted" if story == "foster_fail" else story)
 
 
 def required_destinations(brief, scope):
     """Retain the historical standalone replay's status and prefix routing."""
     dog = brief["dog"]
-    kinds = {"dog_records", website_destination(scope["story"]), WEBSITE_DESTINATIONS.get(dog["status"])}
+    kinds = {"dog_records", website_destination(scope["story"], historical=True), WEBSITE_DESTINATIONS.get(dog["status"])}
     if dog["channel_prefix"] == "5":
         kinds.add(WEBSITE_DESTINATIONS["adopted"])
     kinds.discard(None)
@@ -425,6 +427,7 @@ def apply_platform(operation, event, *, preflight_at=None, protect_verified=Fals
             operation["planner_url"] = planner_url
         if kind == "schedule_readback":
             operation["stage"] = "scheduled_verified"
+            operation["planner_readback_verified"] = True
         else:
             operation["post_id"] = observed["post_id"]
             operation["published_at"] = observed["published_at"]
@@ -435,6 +438,13 @@ def apply_platform(operation, event, *, preflight_at=None, protect_verified=Fals
 def thread_equal(left, right):
     return (left == right and isinstance(left, dict) and bool(left.get("channel_id"))
             and bool(left.get("parent_ts")))
+
+
+def readback_coverage(operation):
+    status = operation["stage"]
+    return {"planner": "verified" if operation.get("planner_readback_verified") and status in VERIFIED else "unverified",
+            "publication": "verified" if status == "published_verified" else "unverified",
+            "media": "replay_digest_matched" if status in VERIFIED else "unverified"}
 
 
 def platform_snapshot(operations):
@@ -458,7 +468,7 @@ def handoff_plan(workflow, subject, record, operations, media, requirements=None
     require(review_format in {None, VOLUNTEER_REVIEW, VOLUNTEER_REVIEW_LINKS}, "unknown volunteer review format")
     required = required_destinations(brief, scope) if requirements is None else requirements["folders"].keys()
     folders = proposed.get("folders", {})
-    if folders.keys() != required or any(not value or trusted.get("folders", {}).get(key) != value
+    if folders.keys() != required or any(not valid_drive_folder_id(value) or trusted.get("folders", {}).get(key) != value
                                           for key, value in folders.items()):
         return {"drive": "blocked", "slack": "blocked", "reason": "required Drive destinations are unverified"}
     if not thread_equal(proposed.get("thread"), trusted.get("thread")):
@@ -549,6 +559,10 @@ def drive_files(plan):
             for role, folder in plan["folders"].items() for key in plan["placements"][role]}
 
 
+def valid_drive_folder_id(value):
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]+", value) is not None
+
+
 def observed_drive_files(observed):
     actual = {(item["folder_id"], item["name"]): item for item in observed}
     require(len(actual) == len(observed) and all(item.get("file_id") and item.get("link")
@@ -560,6 +574,51 @@ def observed_drive_files(observed):
 def review_drive_files(plan, actual):
     folder = plan["folders"]["dog_records"]
     return [actual[folder, plan["files"][key]["name"]] for key in ("record", plan["review_media"])]
+
+
+def verify_document_text(file_id, revision, expected, read_docs, read_drive, wait, *, max_delay=30):
+    """Verify an existing document through bounded, read-only provider callbacks.
+
+    A callback returns a status, known file ID and revision, and raw text bytes.
+    Status 429 may include retry_after_seconds. The caller persists this result
+    next to the saved create/write receipt and handles missing verification.
+    """
+    require(file_id and revision and isinstance(expected, bytes), "document readback needs a saved file, revision and expected text")
+    result = {"file_id": file_id, "revision": revision, "verified": False, "attempts": [],
+              "expected_sha256": sha256(expected).hexdigest()}
+
+    def normalize(text):
+        lines = text.decode("utf-8-sig").replace("\r\n", "\n").split("\n")
+        return [line for line in lines if line]
+
+    skip_docs_retry = False
+    for method, reader in (("docs", read_docs), ("docs_retry", read_docs), ("drive_export", read_drive)):
+        if method == "docs_retry" and skip_docs_retry:
+            continue
+        observed = reader(file_id)
+        status = observed["status"]
+        result["attempts"].append({"method": method, "status": status})
+        if status == 200:
+            if observed.get("file_id") != file_id or observed.get("revision") != revision:
+                return {**result, "reason": "document identity or revision differs"}
+            text = observed["text"]
+            try:
+                matches = normalize(text) == normalize(expected)
+            except UnicodeError:
+                matches = False
+            return {**result, "verified": matches, "observed_sha256": sha256(text).hexdigest(),
+                    "method": method, **({} if matches else {"reason": "document text differs"})}
+        if status != 429:
+            break
+        if method == "docs":
+            delay = observed.get("retry_after_seconds", 0)
+            if type(delay) in (int, float) and 0 <= delay <= max_delay:
+                wait(delay)
+            else:
+                # Respect a long Retry-After by skipping the immediate Docs retry.
+                skip_docs_retry = True
+    return {**result, "reason": "existing document could not be verified"}
+
 
 
 def drive_readback(handoff, event, actors, earliest):
@@ -580,6 +639,15 @@ def drive_readback(handoff, event, actors, earliest):
         require(story["file_id"] != media["file_id"] and story["link"] != media["link"]
                 and all(not re.search(r"[()\[\]<>\\]", item["link"]) for item in (story, media)),
                 "Slack needs two distinct verified Google Drive file links usable in Markdown")
+    verification = event.get("document_verification")
+    if verification is not None:
+        record = plan["files"]["record"]
+        document = actual[plan["folders"]["dog_records"], record["name"]]
+        require(verification.get("verified") is True and verification.get("file_id") == document["file_id"]
+                and verification.get("revision") == document.get("revision") and verification.get("revision")
+                and verification.get("expected_sha256") == record["sha256"]
+                and re.fullmatch(r"[0-9a-f]{64}", verification.get("observed_sha256") or ""),
+                "Drive story document needs verified text for the exact saved file revision")
     handoff.update(drive="verified", slack="ready", drive_receipt=deepcopy(event))
 
 
@@ -637,9 +705,19 @@ def two_link_message(captions, image):
             f"[Approved image, collage, or clip]({image})")
 
 
+def slack_readback_text(event):
+    text = event.get("observed_text")
+    if not isinstance(text, str):
+        return text
+    if event.get("provider_attribution") == "chatgpt_connector":
+        text = text.removesuffix("\n*Sent using* <@U0CBKBSUHAL|ChatGPT>").removesuffix(
+            " *Sent using* <@U0CBKBSUHAL>")
+    return re.sub(r"(?m)^<(https://[^|<>\s]+)\|([^<>\n]+)>$", r"[\2](\1)", text)
+
+
 def verify_review_reply(event, preview, plan):
-    require(type(event.get("match_count")) is int and event["match_count"] == 1
-            and event.get("observed_text") == preview["text"],
+    text = slack_readback_text(event) if preview.get("review_format") == VOLUNTEER_REVIEW_LINKS else event.get("observed_text")
+    require(type(event.get("match_count")) is int and event["match_count"] == 1 and text == preview["text"],
             "Slack readback must show one exact volunteer review reply")
     if preview.get("review_format") == VOLUNTEER_REVIEW_LINKS:
         require(event.get("reply_broadcast", False) is False, "Slack review reply was broadcast to the channel")
@@ -700,6 +778,7 @@ class HandoffAttempts:
         else:
             require(event.get("folders") == plan["folders"], "Drive reconciliation must cover the approved folders")
         if outcome != "ambiguous":
+            require(not event.get("existing_unverified"), "reconcile known existing files before retrying their upload")
             require(event.get("destination_checked") is True and type(event.get("match_count")) is int,
                     "handoff retry requires verified absence in the exact destination")
             if target == "drive":

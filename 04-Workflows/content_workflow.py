@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import re
 import sys
+from urllib.parse import parse_qsl, urlsplit
 
 
 PLATFORMS = ("facebook", "instagram")
@@ -77,10 +78,19 @@ def adoption_links(brief, scope):
 
 
 def required_bios_present(brief, scope, links):
-    linked_dogs = {
-        link["dog_id"] for link in dog_links(brief, scope)
-        if link["purpose"] == "adoption_bio" and link["url"] in links
-    }
+    pages = {}
+    for link in dog_links(brief, scope):
+        if link["purpose"] != "adoption_bio" or link.get("dog_id") not in scope["dog_ids"] or link["url"] not in links:
+            continue
+        parsed = urlsplit(link["url"])
+        path = parsed.path.rstrip("/")
+        if parsed.scheme == "https" and parsed.hostname and path and not parsed.username and not parsed.password:
+            query = tuple(sorted((key, value) for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+                                 if not key.casefold().startswith("utm_")
+                                 and key.casefold() not in {"fbclid", "gclid", "tracking"}))
+            key = (parsed.hostname.removeprefix("www."), path, query)
+            pages.setdefault(key, set()).add(link["dog_id"])
+    linked_dogs = {next(iter(dogs)) for dogs in pages.values() if len(dogs) == 1}
     return set(scope["dog_ids"]) <= linked_dogs
 
 

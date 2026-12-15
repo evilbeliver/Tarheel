@@ -22,3 +22,5 @@ Run `python3 04-Workflows/weekly_posting_plan.py < requests.json` from the repo 
 ```
 
 Use the channel ID and original request timestamp as the stable ID. Resolve corrections and repeated mentions for the same request before passing rows to the checker. Keep distinct requests in the same thread under their own request IDs. Report separate occurrences of one request as separate rows with the same ID and distinct slots. The checker reads stdin and writes JSON to stdout. It compares exact Eastern minutes across distinct requests and includes timing questions separately. Planning produces a review report only. Use the established workflows for authorized preparation and posting.
+
+When available, save the reviewed plan with the corresponding dog-story intake as `posting_plan_ref`. The dog-story report shows whether that evidence was supplied and verified. A plan reference records the planning context. Copy approval and scheduling authorization use their own receipts.

@@ -38,6 +38,16 @@
         "published_at": {"type": "string", "format": "date-time"},
         "readback_ref": {"$ref": "#/$defs/evidence"},
         "readback_conflict": {"$ref": "#/$defs/text"},
+        "readback_coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["planner", "publication", "media"],
+          "properties": {
+            "planner": {"enum": ["verified", "unverified"]},
+            "publication": {"enum": ["verified", "unverified"]},
+            "media": {"enum": ["replay_digest_matched", "unverified"]}
+          }
+        },
         "disclosure_plan": {
           "type": "object",
           "required": ["route"],

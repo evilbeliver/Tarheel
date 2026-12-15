@@ -42,6 +42,21 @@ def compare_requests(week_start, requests):
     }
 
 
+def posting_plan_evidence(work, intake):
+    """Report the optional digest-bound read-only plan supplied at dog intake."""
+    if not (reference := intake.get("posting_plan_ref")):
+        return {"status": "unavailable"}
+    try:
+        plan = work.read(reference)
+        start, end = (date.fromisoformat(plan[key]) for key in ("week_start", "week_end"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"status": "unverified", "reason": "The supplied posting plan reference could not be verified."}
+    if (end - start).days != 6 or plan.get("timezone") != "America/New_York":
+        return {"status": "unverified", "reason": "The posting plan needs seven Eastern dates."}
+    return {"status": "referenced", "reference": reference,
+            "week_start": start.isoformat(), "week_end": end.isoformat()}
+
+
 if __name__ == "__main__":
     try:
         plan = compare_requests(**json.load(sys.stdin))

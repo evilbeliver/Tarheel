@@ -11,7 +11,7 @@ An approval applies to the exact artifact or operation shown to the reviewer. St
 | Media | Candidate revision, file digest, selected media and associated approved copy | Ready image request and passing review. Approve each still or supplied clip on its own. |
 | Schedule | Brand, account, platform, date and Eastern time, format, caption and media digests, and applicable disclosure settings | Copy and media approvals, current preflight and explicit scheduling authorization. |
 | Drive | Exact destinations, file manifest and scope | Verified platform results and intended recipient access. |
-| Slack | Exact originating channel and parent timestamp and authorized two-link dog-story reply | Verified platform status and reviewer access to the Drive story record and approved media. |
+| Slack | Exact originating channel, parent timestamp and two-link reply. For alumni, separately authorize the top-level `#website-alum` message using the same links. | Verified platform status and reviewer access to the shared Drive story record and approved media. |
 
 David Cristinzio is the sole human reviewer for live weekly posts and dog stories. Set the live work record’s human approval roster to his verified actor ID. The authorized preparer may complete both quality checks. Record these findings and David’s artifact approvals as distinct receipts. Complete each review before presenting its artifact. Scheduling uses the recorded approvals and current preflight. Feedback routes work for revision. Before live execution, validate that the current real-world authority and source evidence support the action.
 

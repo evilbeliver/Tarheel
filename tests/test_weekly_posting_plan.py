@@ -1,9 +1,12 @@
+import json
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "04-Workflows"))
-from weekly_posting_plan import compare_requests
+from weekly_posting_plan import compare_requests, posting_plan_evidence
+from workflow_state import WorkRecord
 
 
 class WeeklyPostingPlanTests(unittest.TestCase):
@@ -32,3 +35,16 @@ class WeeklyPostingPlanTests(unittest.TestCase):
         ])
         self.assertEqual([], plan["slots"])
         self.assertEqual("What time on Saturday?", plan["questions"][0]["question"])
+
+    def test_intake_plan_reference_reports_coverage_without_approval(self):
+        with TemporaryDirectory() as path:
+            work = WorkRecord(path)
+            self.assertEqual(posting_plan_evidence(work, {}), {"status": "unavailable"})
+            plan = compare_requests("2026-12-14", [])
+            work.path("posting-plan.json").write_text(json.dumps(plan))
+            reference = work.reference("posting-plan.json")
+            intake = {"posting_plan_ref": reference}
+            self.assertEqual(posting_plan_evidence(work, intake), {"status": "referenced", "reference": reference,
+                             "week_start": "2026-12-14", "week_end": "2026-12-20"})
+            work.path("posting-plan.json").write_text("{}")
+            self.assertEqual(posting_plan_evidence(work, intake)["status"], "unverified")

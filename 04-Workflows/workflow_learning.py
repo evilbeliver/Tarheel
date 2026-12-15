@@ -20,6 +20,15 @@ PROPOSALS = {
     "photo_recovery": ("Resume the exact authorized originals", ["04-Workflows/dog_story_rules.py", "04-Workflows/Dog-Stories/Local-Records.md"],
                        "Review the attachment binding and recover only outstanding originals using the saved IDs.",
                        "Replay an expired or failed transfer, resume the same attachments, and compare the unchanged copy approvals."),
+    "render_recovery": ("Reconcile the deterministic render", ["04-Workflows/image_workflow.py"],
+                        "Recover the existing render against the saved original and layout scope.",
+                        "Replay an interrupted render and verify one unchanged candidate."),
+    "drive_readback_retry": ("Verify the already written document", ["04-Workflows/publishing_workflow.py"],
+                             "Use the known document ID for bounded read-only verification.",
+                             "Replay a rate-limited Docs readback with exact Drive export and with mismatched content."),
+    "adoption_bio_exception": ("Check public adoption bio readiness", ["04-Workflows/dog_story_rules.py"],
+                               "Report missing same-dog bios for website readiness.",
+                               "Replay a missing link and keep the default eligibility hold."),
     "approved_copy_unavailable": ("Preserve the exact approved captions", ["04-Workflows/dog_story_workflow.py", "04-Workflows/workflow_state.py"],
                                  "Check the approval checkpoint and recover the exact caption bytes by revision and digest.",
                                  "Remove the working caption file, restart, and verify the exact approved text without another approval."),
@@ -102,14 +111,19 @@ def origin(run, state, work, kind):
 def feedback_signals(work, state):
     path = work.path(".learning")
     saved = checked_store(WorkRecord(path)) if path.is_dir() else None
+    signals = {}
     for item in (saved or {}).get("events", []):
         reference = item["reference"]
         feedback = work.read(reference)
         require(feedback["evidence_kind"] == item["evidence_kind"], "feedback evidence kind differs from the saved receipt")
         if feedback["subject"] not in state["subjects"]:
             continue
+        if earlier_id := feedback.get("recovers"):
+            work.bytes(feedback["after"])
+            signals[earlier_id].update(status="recovered", after=feedback["after"])
+            continue
         stage, expected, observed, category = PATTERNS[feedback["pattern"]]
-        yield {"pattern": feedback["pattern"], "stage": stage, "category": category, "subject": feedback["subject"],
+        signals[item["id"]] = {"pattern": feedback["pattern"], "stage": stage, "category": category, "subject": feedback["subject"],
                "scope": feedback.get("scope", "story"), "reference": reference, "event_id": item["id"],
                "artifact_revision": feedback.get("artifact_revision"), "expected": expected, "observed": observed,
                "status": "recovered" if feedback.get("outcome") == "verified" else "open", "disposition": feedback.get("disposition", "review"),
@@ -117,6 +131,7 @@ def feedback_signals(work, state):
                "evidence_kind": item["evidence_kind"], "pattern_detail": feedback.get("pattern_detail"),
                **({"destination": feedback["destination"]} if feedback["pattern"] == "destination_routing" else {})}
 
+    return list(signals.values())
 
 def recovery_reference(incident, state, review):
     subject = state["subjects"].get(incident["subject"], {})
@@ -173,7 +188,7 @@ def review_run(work, state, run, review, queue, *, kind="replay"):
         return True
 
     def shares_checkpoints(incident):
-        return all(has_evidence(ref["path"], ref["sha256"])
+        return "checkpoint" in incident and all(has_evidence(ref["path"], ref["sha256"])
                    for ref in (incident["first_checkpoint"], incident["checkpoint"]))
 
     observed_ids = set()
@@ -223,6 +238,12 @@ def review_run(work, state, run, review, queue, *, kind="replay"):
                                 last_revision=state["revision"], work_directory=str(work.root))
         observed_ids.add(incident_id)
 
+    update_proposals(updated)
+    save(store, previous, updated)
+    return review_report(updated, run_origin, observed_ids)
+
+
+def update_proposals(updated):
     groups = {}
     for incident in updated["incidents"].values():
         if incident.get("disposition") == "one_off":
@@ -259,11 +280,37 @@ def review_run(work, state, run, review, queue, *, kind="replay"):
         proposal["incident_ids"] = sorted(item["id"] for item in incidents)
         if fix := proposal.get("implementation"):
             proposal["recurrences"] = sorted(item["id"] for item in incidents if [item["work_id"], item["intake"]] not in fix["runs"]
-                                             and datetime.fromisoformat(item["observed_at"]) > datetime.fromisoformat(fix["at"]))
-    if previous is not None and updated == previous:
-        return review_report(updated, run_origin, observed_ids)
+                                             and item.get("observed_at") and datetime.fromisoformat(item["observed_at"]) > datetime.fromisoformat(fix["at"]))
+
+
+def review_inventory(work, inventory, queue):
+    from recorded_evidence import OWNER, inspect
+
+    projection, signals = inspect(work, inventory)
+    queue = Path(queue).resolve()
+    require(not queue.is_relative_to(work.root) and not work.root.is_relative_to(queue),
+            "keep the learning queue separate from the workflow work directory")
+    store = open_store(queue)
+    previous = checked_store(store)
+    updated = deepcopy(previous) if previous else {"incidents": {}, "proposals": {}}
+    work_id = projection["work_id"]
+    references = projection["evidence"]
+    recorded = updated.setdefault("recorded_inventories", {})
+    require(work_id not in recorded or recorded[work_id] == references,
+            "recorded evidence references differ from the inventory already reviewed")
+    recorded[work_id] = references
+    context = {"owner": OWNER, "workflow": projection["workflow"], "work_id": work_id,
+               "intake": work_id, "evidence_kind": "recorded", "evidence_source": "historical_operator_receipts",
+               "work_directory": str(work.root), "story_type": None}
+    observed_ids = set()
+    for signal in signals:
+        incident_id = content_digest((work_id, context["evidence_source"], signal["pattern"], signal["event_id"]))
+        observed_ids.add(incident_id)
+        updated["incidents"][incident_id] = {**context, **signal, "id": incident_id,
+                                            "first_reference": signal["reference"], "observed_at": None}
+    update_proposals(updated)
     save(store, previous, updated)
-    return review_report(updated, run_origin, observed_ids)
+    return {**review_report(updated, context, observed_ids), "projection": projection}
 
 
 def review_report(data, run_origin, observed_ids):
@@ -307,6 +354,12 @@ def capture_feedback(work, state, run, filename, kind):
     if item:
         require(item["reference"] == reference, "feedback event ID already identifies different evidence")
         return
+    if earlier_id := feedback.get("recovers"):
+        earlier = next((signal for signal in feedback_signals(work, state) if signal["event_id"] == earlier_id), None)
+        require(earlier and earlier["status"] == "open" and feedback.get("outcome") == "verified"
+                and earlier["pattern"] == feedback["pattern"] and earlier["subject"] == feedback["subject"]
+                and earlier["scope"] == feedback.get("scope", "story") and earlier["evidence_kind"] == kind,
+                "recovery must verify an open feedback incident in the same evidence scope")
     updated["events"].append({"id": feedback["id"], "reference": reference, "checkpoint": work.archive_reference(state),
                                "evidence_kind": kind})
     save(store, previous, updated)
@@ -415,6 +468,8 @@ def main():
         command = commands.add_parser(name)
         command.add_argument("work", type=Path)
         command.add_argument("--kind", choices=("replay", "recorded"), default="replay")
+        if name == "review":
+            command.add_argument("--inventory", type=Path, help="operator-verified historical evidence inventory")
         if name == "capture":
             command.add_argument("file", help="work-record-relative feedback JSON file")
     commands.add_parser("list")
@@ -439,10 +494,15 @@ def main():
     try:
         if args.command in {"review", "capture"}:
             work = WorkRecord(args.work)
-            state, run, review = run_context(work)
-            if args.command == "capture":
-                capture_feedback(work, state, run, args.file, args.kind)
-            result = review_run(work, state, run, review, args.queue, kind=args.kind)
+            inventory = getattr(args, "inventory", None)
+            if inventory:
+                require(args.kind == "recorded", "historical inventory review requires explicit recorded mode")
+                result = review_inventory(work, json.loads(inventory.read_bytes()), args.queue)
+            else:
+                state, run, review = run_context(work)
+                if args.command == "capture":
+                    capture_feedback(work, state, run, args.file, args.kind)
+                result = review_run(work, state, run, review, args.queue, kind=args.kind)
         else:
             store = WorkRecord(args.queue)
             if args.command == "list":

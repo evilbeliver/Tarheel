@@ -8,6 +8,8 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "04-Workflows"))
+import alumni_handoff
+import dog_story_workflow
 import publishing_workflow as publishing
 
 
@@ -94,6 +96,65 @@ class HandoffTests(unittest.TestCase):
         self.assertNotIn("metricool", preview["text"].lower())
         self.assertNotIn(SCHEDULE, preview["text"])
 
+    def test_alumni_use_one_package_and_two_independently_verified_slack_messages(self):
+        self.requirements["story"]["type"] = "alumni"
+        channel = alumni_handoff.CHANNEL
+        self.assertIsNone(publishing.website_destination("alumni"))
+        self.assertEqual(publishing.website_destination("alumni", historical=True), "website_alum")
+        policy = {"drive_folders": {"website_alum": "historical-folder"}, "owner": "owner", "slack_host": "fixture.slack.com"}
+        drive = self.verify_drive()
+        primary = self.replay()
+        outcome = {"handoff": primary, "previous_handoffs": []}
+        waiting = alumni_handoff.replay(self.record, outcome, policy)
+        self.assertEqual(set(waiting), {"slack"})
+        self.assertEqual(waiting["slack"]["status"], "pending")
+        config = {"channel_id": channel, "channel_evidence_id": "verified-channel", "events": [],
+                  "drive_operation_id": primary["operation_id"], "access": {"verified": True,
+                    "drive_operation_id": primary["operation_id"], "file_ids": [
+                        item["file_id"] for item in drive["files"] if item["link"] in {STORY_LINK, MEDIA_LINK}],
+                    "at": "2026-12-08T10:16:00-05:00", "evidence_id": "website-access"}}
+        self.record["alumni_website"] = config
+        ready = alumni_handoff.replay(self.record, outcome, policy)["slack"]
+        self.assertEqual(ready["plan"]["send_args"],
+                         {"channel_id": channel, "message": primary["slack_preview"]["text"], "unfurl_app_links": False})
+        source = self.intent("slack", publishing.content_digest(primary["slack_preview"]))
+        self.event("slack_readback", message_digest=source["operation_id"], authorization=source["authorization"],
+                   verified_at="2026-12-08T10:23:00-05:00", thread=THREAD, reply_id=REPLY_TS, reply_permalink=PERMALINK,
+                   match_count=1, observed_text=MESSAGE, reply_broadcast=False)
+        self.assertEqual(self.replay()["slack_receipt"]["reply_permalink"], PERMALINK)
+        self.assertNotEqual(source["operation_id"], ready["operation_id"])
+        at = "2026-12-08T10:25:00-05:00"
+        operation = ready["operation_id"]
+        auth = {"actor": "owner", "decision": "approved", "operation_digest": operation, "at": at,
+                "evidence_id": "synthetic-website-approval"}
+        intent = {"id": "website-intent", "kind": "intent", "target": "slack", "operation_id": operation, "at": at,
+                  "evidence_id": "synthetic-website-intent", "authorization": auth}
+        config["events"].append(intent)
+        self.assertEqual(alumni_handoff.replay(self.record, outcome, policy)["slack"]["attempt"]["status"],
+                         "reconcile_required")
+        permalink = f"https://fixture.slack.com/archives/{channel}/p1796746000000200"
+        config["events"].append({**intent, "id": "website-readback", "kind": "readback", "channel_id": channel,
+                                 "reply_id": "1796746000.000200", "reply_permalink": permalink, "match_count": 1,
+                                 "observed_text": MESSAGE, "verified_at": "2026-12-08T10:26:00-05:00"})
+        done = alumni_handoff.replay(self.record, outcome, policy)
+        self.assertEqual(set(done), {"slack"})
+        self.assertEqual(done["slack"]["attempt"]["readback"]["reply_permalink"], permalink)
+        self.assertEqual(done, alumni_handoff.replay(deepcopy(self.record), outcome, policy))
+        config["events"].append({**intent, "id": "duplicate"})
+        with self.assertRaisesRegex(ValueError, "already recorded or exhausted"):
+            alumni_handoff.replay(self.record, outcome, policy)
+
+    def test_new_alumni_website_drive_attempts_are_rejected(self):
+        run = dog_story_workflow.DogStoryRun.__new__(dog_story_workflow.DogStoryRun)
+        run.intake = {"story": "alumni"}
+        run.publishing = {"events": [], "alumni_website": {"events": [{"kind": "intent", "target": "drive"}]}}
+        with self.assertRaisesRegex(ValueError, "shared Drive links"):
+            run.check_alumni_route(None)
+        run.publishing = {"events": [{"kind": "drive_intent"}], "handoff": {"folders": {
+            **FOLDERS, "website_alum": "historical-folder"}}}
+        with self.assertRaisesRegex(ValueError, "only the shared dog-story folder"):
+            run.check_alumni_route(None)
+
     def test_proposed_and_trusted_thread_cannot_override_intake(self):
         for field in ("handoff", "trusted_handoff"):
             self.record[field]["thread"]["parent_ts"] = REPLY_TS
@@ -112,6 +173,20 @@ class HandoffTests(unittest.TestCase):
                         self.replay()
                     item.update(original)
         self.assertEqual(self.replay()["slack_preview"]["text"], MESSAGE)
+
+    def test_drive_text_proof_is_required_for_declared_verification(self):
+        receipt = self.verify_drive()
+        document = next(item for item in receipt["files"] if item["link"] == STORY_LINK)
+        document["revision"] = "saved-revision"
+        verification = {"verified": True, "file_id": document["file_id"], "revision": document["revision"],
+                        "expected_sha256": document["sha256"], "observed_sha256": "a" * 64}
+        receipt["document_verification"] = verification
+        self.assertEqual(self.replay()["slack_preview"]["text"], MESSAGE)
+        for change in ({"verified": False}, {"file_id": "another-id"}, {"revision": "stale"},
+                       {"expected_sha256": "b" * 64}):
+            receipt["document_verification"] = {**verification, **change}
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "exact saved file revision"):
+                self.replay()
 
     def test_story_record_waits_for_verified_planner_links(self):
         self.operations["instagram"].pop("planner_url")

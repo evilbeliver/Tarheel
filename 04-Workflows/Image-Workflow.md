@@ -59,3 +59,13 @@ For a clip, record a separate candidate with `layout: "video"`, `origin: "authen
 - Keep old candidate records and files with their original revisions. The runner rechecks against current copy approvals and source permissions. Replacing bytes or changing an approved brief invalidates the prior binding. A new unrelated photo leaves the selected original's binding intact.
 
 Offline tests use synthetic permissions, approvals, and byte fixtures. The generated weekly sample is a separate image-generation smoke test under `06-Quality/Test-Cases/Image-Workflow/`. The runner performs no service calls and records no final platform disclosure result.
+
+## Final weekly delivery
+
+After operator review, deliver the final branded asset for each date as a separate item. Record the generator base hash as `candidate.base_sha256` and the final delivery as `review.delivery` with `id`, `kind: "final_branded"`, `date`, `sha256`, `asset_id` and `at`. Use the Library file ID or an equivalent verified delivery ID for `asset_id`. Bind `approval.delivery_id` to the delivery receipt and keep the candidate-digest approval. Label automatically displayed generator outputs as previews. If presentation is interrupted, reopen the existing final asset by digest and verify the saved delivery before presenting it again.
+
+## Deterministic still recovery
+
+In the existing Image runner, use `--render-intent` with the work-relative JSON filename and `--module-cache-root` with an existing writable directory. The intent records the current `request_digest`, selected `layout_reference`, supplied `logo_sha256`, ordered `originals` with each `asset_id` and `file` digest reference, the `renderer` digest reference, and the Swift version and SDK identity under `toolchain`.
+
+The runner verifies the chosen original files and renderer and reports the intent-specific output path and reusable Swift module cache. Pass the returned cache to the existing Swift renderer using `-module-cache-path`. Direct the renderer to the returned output and commit the completed JPEG atomically. After an interruption, reopen the intent. If a candidate exists, verify and visually review it, including all heads and branding, before using its digest. If the output is absent, check the prior process and transport result before running again. Hold a corrupt output for inspection. Retain any approved copy and separate candidate approvals.

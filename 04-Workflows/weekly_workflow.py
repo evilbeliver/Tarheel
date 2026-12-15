@@ -336,7 +336,7 @@ class WeeklyRun:
             ref = self.records["publishing"][day]
             schedule = schedule_state(operation, self.publishing_records[day], ref, publishing.MAX_ATTEMPTS)
             subject["platforms"][platform] = {"schedule": schedule}
-            result = {"status": stage}
+            result = {"status": stage, "readback_coverage": publishing.readback_coverage(operation)}
             row["platforms"][platform] = result
             if plan := operation.get("payload", {}).get("disclosure_plan"):
                 result["disclosure_plan"] = plan

@@ -38,3 +38,14 @@ python3 -B 04-Workflows/workflow_learning.py task PROPOSAL
 Other decisions are `request_revision`, `one_off`, and `dismiss`. After a revision request, `revise PROPOSAL revision.json` takes the same receipt flags. The JSON gives `title`, `affected_files`, `change`, and `acceptance_test`. The revised scope needs its own approval. The `task` command prints an implementation prompt for VS Code. Use an independent authorized implementation and release process.
 
 After implementation and passing tests, record `implemented PROPOSAL --change CHANGE_REFERENCE --test-evidence TEST_REFERENCE` with the receipt flags. For a later run that exercised the fix, use `verify PROPOSAL /path/to/later-work proof.json` with the receipt flags. The work-relative proof JSON records `scope_digest`, `result: "passed"`, `evidence_kind`, and the exact later `checkpoint` reference. A recurrence remains visible in the same proposal. `list` reports repeat failures, repeated requests for prior approval, and fixes verified by later runs separately for recorded and replay evidence.
+
+## Review operator receipts from a historical live run
+
+Pass the operator-verified evidence inventory explicitly when a run predates coordinator checkpoints. Keep the work directory, inventory and queue in authorized storage. The command checks the inventory references, saved approvals, exact captions and media bytes, and available readbacks. It adds findings to the existing learning queue and returns a read-only projection. The inventory and projection cannot authorize or resume an external action.
+
+```sh
+python3 -B 04-Workflows/workflow_learning.py --queue /path/to/private-queue \
+  review /path/to/work-record --kind recorded --inventory /path/to/evidence.json
+```
+
+For new authorized work, save operation evidence as it arrives and use the existing coordinator learning hook. Capture a manual render failure or rate-limited Drive verification with `render_recovery` or `drive_readback_retry`. Capture recovery as a new feedback receipt with its own ID, `recovers` set to the original feedback ID, and a digest-bound `after` artifact. Keep the subject, pattern, scope and evidence kind the same. A repeat delivery of the same receipt is idempotent. The original incident and its recovery stay together, and approval and later-run evidence remain required for the proposal lifecycle.

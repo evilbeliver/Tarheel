@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import struct
 import sys
+from tempfile import NamedTemporaryFile
 
 from content_workflow import content_digest, replay, require, timestamp
 
@@ -215,6 +216,62 @@ def image_dimensions(path):
     require(False, "JPEG has no supported dimension marker")
 
 
+def render_recovery(request, work, intent, cache_root):
+    """Resolve one local Swift render intent without running or overwriting a renderer."""
+    require(request["stage"] == "prepare_image" and request["origin"] == "authentic_photo"
+            and intent["request_digest"] == request["request_digest"],
+            "render intent requires the current authorized still-image request")
+    require(intent["layout_reference"] == request.get("layout_reference")
+            and intent["logo_sha256"] == request["brand_logo"]["sha256"],
+            "render intent differs from the selected layout or logo")
+    eligible = {row["asset_id"]: row for row in request["eligible_photos"]}
+    ids = [row["asset_id"] for row in intent["originals"]]
+    require(ids and len(ids) == len(set(ids)) and set(ids) <= eligible.keys(), "render originals are missing or ineligible")
+    for row in intent["originals"]:
+        ref = row["file"]
+        require(ref["sha256"] == eligible[row["asset_id"]]["sha256"], "render original digest differs")
+        work.bytes(ref)
+        image_dimensions(work.evidence_path(ref))
+    work.bytes(intent["renderer"])
+    digest = content_digest(intent)
+    output = work.path(f"renders/{digest}/candidate.jpg")
+    if output.exists():
+        require(image_dimensions(output) == (1080, 1080) and output.read_bytes().endswith(b"\xff\xd9"),
+                "recovered render is invalid; inspect the recorded output before retrying")
+        return {"status": "review_existing", "intent_digest": digest,
+                "candidate": work.reference(output.relative_to(work.root).as_posix())}
+
+    # The operator supplies the Swift version and SDK identity. Cache reuse is
+    # independent of the story and a cache failure cannot change render scope.
+    require(intent.get("toolchain"), "record the Swift version and SDK used by the renderer")
+    cache = cache_root / f"tarheel-swift-{content_digest(intent['toolchain'])[:16]}"
+    cache.mkdir(mode=0o700, exist_ok=True)
+    require(not cache.is_symlink(), "Swift module cache must be a local writable directory")
+    with NamedTemporaryFile(dir=cache):
+        pass
+    return {"status": "inspect_attempt_before_render", "intent_digest": digest,
+            "output": str(output), "module_cache": str(cache)}
+
+
+def check_delivery(request, candidate, review, approval):
+    delivery = review.get("delivery")
+    if delivery is None and not (approval or {}).get("delivery_id") and not candidate.get("base_sha256"):
+        return  # Existing review records predate display receipts.
+    require(request["origin"] == "generated" and delivery and delivery.get("id")
+            and delivery.get("kind") == "final_branded" and delivery.get("date") == request["scope"]["date"]
+            and delivery.get("sha256") == candidate["sha256"] and delivery.get("asset_id")
+            and DIGEST.fullmatch(candidate.get("base_sha256") or "") and candidate["base_sha256"] != candidate["sha256"],
+            "weekly review needs the delivered final branded derivative for this date")
+    timestamp(delivery["at"])
+    require(datetime.fromisoformat(delivery["at"]) >= datetime.fromisoformat(review["at"]),
+            "weekly final delivery must follow operator review")
+    if approval:
+        require(approval.get("delivery_id") == delivery["id"]
+                and datetime.fromisoformat(approval["at"]) >= datetime.fromisoformat(delivery["at"]),
+                "weekly image approval must bind to the delivered final branded derivative")
+
+
+
 def check_candidate(request, candidate, asset_path, originals):
     require(request["stage"] in {"prepare_image", "prepare_video"}, request.get("reason", "Media handoff is held."))
     require(candidate["request_digest"] == request["request_digest"], "candidate belongs to another media request")
@@ -339,6 +396,7 @@ def evaluate(workflow, request, record, asset, originals):
         if finding["status"] != "PASS":
             require(finding.get("remediation"), f"failed or unverified {medium} check needs remediation")
     passed = all(row["status"] in {"PASS", "NOT_APPLICABLE"} for row in review["findings"].values())
+    check_delivery(request, candidate, review, approval)
     require(passed or not approval, f"failed or unverified {medium} review blocks {medium} approval")
     result.update(review=review, stage=f"{medium}_approval" if passed else f"{medium}_held")
     if not approval:
@@ -366,10 +424,17 @@ def main():
     parser.add_argument("--media-record", "--image-record", dest="media_record", type=Path)
     parser.add_argument("--asset", type=Path)
     parser.add_argument("--original", nargs=2, action="append", default=[], metavar=("ID", "PATH"))
+    parser.add_argument("--render-intent", help="inspect a work-relative deterministic render intent")
+    parser.add_argument("--module-cache-root", type=Path, help="existing writable cache root")
     args = parser.parse_args()
     try:
         workflow = replay(read_json(args.content_record))
         result = build_request(workflow, args.subject, args.media)
+        if args.render_intent:
+            from workflow_state import WorkRecord
+            require(args.module_cache_root and not args.media_record, "render inspection needs a cache root and a separate candidate review")
+            work = WorkRecord(args.content_record.parent)
+            result = render_recovery(result, work, read_json(work.path(args.render_intent)), args.module_cache_root)
         if args.media_record:
             require(args.asset is not None, "candidate validation requires the actual local asset")
             originals = {asset_id: Path(path) for asset_id, path in args.original}

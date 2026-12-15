@@ -61,3 +61,11 @@ python3 -B 06-Quality/Test-Cases/Publishing-Workflow/verify.py
 ```
 
 The test fixtures build from the approved content and image workflow shapes with simulated brand, media, approval, and receipt records. Before live work, verify Tarheel's established Metricool media upload steps, actual format and disclosure controls, real-asset approval, and the exact Drive destinations. Live scheduling and handoff authorization remain bound to their respective payloads.
+
+## Document readback recovery
+
+Persist the created document ID and written revision alongside its exact authorized text before attempting readback. The read-only `verify_document_text` helper takes the existing file and revision, expected bytes and the established Docs and Drive read callbacks. Each callback returns the provider status and, on success, the same file ID, revision and text bytes. For a 429, use the provider's parsed Retry-After seconds when available. The helper retries Docs once within the wait limit and tries a Drive export for the same file if quota prevents Docs verification. Evidence retains the methods, status and expected and observed hashes. Comparison allows a UTF-8 BOM, CRLF and empty paragraph separators and checks all other lines exactly, including link text.
+
+Treat an existing document with unreadable content or uncertain permissions as unresolved. Record known existing file IDs during reconciliation, using `existing_unverified` when appropriate. A new upload requires verified absence under the original Drive intent. Verify folder placement, exact media digest and recipient access separately before Slack. For alumni, use the same verified story record and media links in the originating thread and in the authorized top-level message to `#website-alum`.
+
+Planner and publication readbacks are reported separately. For recorded live receipts, a provider media-reference match and a hash match against the approved local file are different checks. Keep the Facebook and Instagram disclosure results scoped to the provider fields actually exposed.
