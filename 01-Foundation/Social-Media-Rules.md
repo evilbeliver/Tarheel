@@ -43,6 +43,21 @@ Standard crops, collages, resizing, and logo overlays preserve authentic media p
 
 Bind the disclosure decision to the exact approved caption and media in the publishing payload. If applying disclosure changes an approved caption or image, return the affected scope through the [existing reapproval rules](Approval-Rules.md#human-gates) and renew authorization for the changed scheduling payload.
 
+## Courtesy post contact information
+
+Every courtesy post needs a standalone contact block immediately before the courtesy disclaimer in both the Facebook and Instagram captions. Use this layout, adapted from Coco’s approved post.
+
+```text
+WANT TO GET TO KNOW [DOG NAME]? 🐾
+
+Email [dog name]’s owner, [approved public name]
+[approved public email address]
+
+[Warm invitation to introduce yourself, ask about the dog, or discuss meeting.]
+```
+
+Use the owner’s approved public contact method even when it differs from email. Put the owner’s name and contact details on their own lines directly below the heading, followed by the invitation. Direct inquiries to the owner and retain the applicable courtesy disclaimer. Confirm the public contact details with Research if they are missing or unclear.
+
 ## Publishing and handoff
 Preserve Tarheel's established Metricool upload method. Confirm brand, platform, date, time, approved copy, media, and disclosure before submission. Verify both platforms independently and retain IDs and receipts. Record scheduled and published results separately.
 

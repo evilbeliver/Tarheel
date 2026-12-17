@@ -18,6 +18,8 @@ Read all four Foundation files. Use the [Content Critique skill](../03-Skills/Co
 
 ## Review and decision
 
+For every courtesy caption, verify that the [required contact block](../01-Foundation/Social-Media-Rules.md#courtesy-post-contact-information) appears immediately before the disclaimer. Check that the owner’s approved public name and direct contact method are easy to spot, the invitation sounds natural, and the Instagram caption fits the character limit. Return missing or incorrect contact details for correction before requesting copy approval.
+
 Review each submitted date and platform with the exact revision supplied. Compare the copy itself with evidence before reading any prior findings. Check the primary CTA in the caption as well as its metadata. On a status change, check the headline, body, closing and CTA for stale or conflicting status and requests. Keep downstream holds within their stated scope. An image or scheduling hold can coexist with eligible copy.
 
 | Decision | Rule |
