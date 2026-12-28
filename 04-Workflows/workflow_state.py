@@ -84,8 +84,12 @@ class WorkRecord:
         require(sha256(data).hexdigest() == reference["sha256"], f"evidence digest differs for {reference['path']}")
         return data
 
-    def retain(self, reference):
-        data = self.bytes(reference)
+    def retain(self, reference, *, recovered_bytes=None):
+        if recovered_bytes is None:
+            data = self.bytes(reference)
+        else:
+            data = recovered_bytes
+            require(sha256(data).hexdigest() == reference["sha256"], f"evidence digest differs for {reference['path']}")
         target = self.retained_path(reference)
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         if target.exists():

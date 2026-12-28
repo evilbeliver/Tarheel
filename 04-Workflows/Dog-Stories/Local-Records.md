@@ -52,13 +52,36 @@ Record any pending slot claims separately in `dog_slots.slots.<platform>.<schedu
 
 Use `common_slots` for a shared time across the requested platforms. If the time is occupied, ask for the timing decision and keep the artifact approvals. When the owner explicitly confirms the exact time for the same approved captions, media, accounts and settings, bind that instruction to each platform's exact `operation_digest` in its schedule decision. That receipt serves as scheduling authorization. Recheck both planners after confirmation and before submission. A later change to the approved operation requires authorization for its new digest.
 
-## Handoff receipts and restart
+## Live approval checkpoints
+
+Use the same work ID and verified Slack parent throughout live review. Save the exact captions and final media bytes in the local work directory as each artifact is presented. Commit a new manifest when David approves each scope. For captions, run `--approved-copy` for each approved platform. For approved media, run `--recover-approved-media <candidate>` without Downloads to verify the file and review can be reopened. The local coordinator validates and retains supplied records. The live operator records actual approval evidence and obtains current provider evidence for any external action.
 
 At copy approval, show the full caption exactly as it will appear in the publisher, with plain URLs and exact line breaks, emoji and hashtags. Mark new drafts `publisher_ready: true` and checkpoint `draft.caption` and the matching `copy_approval` event. Carry that record forward as the manifest links the media revision and scoped schedule authorization. `--approved-copy facebook` and `--approved-copy instagram` each return the current approved draft, digest and receipt. If a platform's exact copy or approval is missing or differs, hold that submission and identify the missing evidence. Preserve the other platform's verified results and any separately valid approval. A missing or unverifiable shared asset holds every submission that uses it. Treat summaries and superseded drafts as historical context.
 
 For an image-only revision, retain the exact caption receipts and save the new candidate as a separate file and review record. Record the visual review and obtain human image approval for that candidate digest. An authorized preparer may perform the visual review. If it changes an authorized schedule payload, obtain a new scoped schedule authorization. Retain any earlier verified schedule and reconcile it before addressing a change to an attempted operation.
 
-An approval checkpoint retains the exact Content transcript, approved media and its review and approval record, and the originals needed to verify it under `.approved/` inside the authorized work directory. The coordinator verifies the original reference's SHA-256 when reopening a retained copy. `--approved-copy` can still retrieve a valid platform caption when the image is missing. `--media-only` reports the usable `file_ref` for the approved candidate. Keep this directory with authorized work-record backups.
+Checkpoint the original scheduling authorization as soon as it is given, using the approved account, platform, Eastern time, format, caption and media digests and disclosure settings for that operation. Record the decision and its evidence ID in the same work record. Reopen the checkpoint and verify the scope and evidence for each platform before submitting. Keep the original authorization through retrieval delays whenever that exact scope still applies.
+
+The checkpoint retains the intake, trusted policy, exact Content transcript, approved media, media review, originals, and scheduling records as their approvals arrive. The retained files live under `.approved/` inside the authorized directory. `--approved-copy` works independently of media availability. Keep `.approved/` with authorized work-record backups.
+
+## Recover approved media
+
+Resolve the work ID or Slack parent and the specific approved candidate first. Before requesting another attachment, check the approved file in the work directory and its retained copy. If both are missing, check the specific filename in authorized Downloads. Supply an alternate basename only when an identified download has that name. The command checks the saved media approval and exact file checksum before restoring a missing file to `.approved/`.
+
+```sh
+python3 -B 04-Workflows/dog_story_workflow.py /path/to/story-work-directory \
+  --recover-approved-media still --downloads /path/to/authorized/Downloads
+```
+
+Save each failed transfer in the work record with the source attachment reference, timestamp and observed error. Save the recovery output with the route, approved reference, and usable `file_ref`. Use that verified file and checksum in the publishing intent and Drive manifest. If a candidate uses another encoding, compare the approved layout and visible content and record both file checksums and the review evidence. A different digest requires approval of that media revision and authorization of the changed schedule operation. Retain approved copy and reconcile any attempted schedule before changing its media. If recovery fails, report the specific missing or unverifiable file and routes checked.
+
+## Resume and report a blocked schedule
+
+Reload the checkpoint and exact approvals for the same work ID and original thread. When reporting a blocker, identify the affected platform and missing prerequisite, whether a request was sent or remains unconfirmed, and the approval evidence already held. Use the saved intent and submission receipts for that report. An intent without a submission receipt establishes an unresolved attempt.
+
+Before resuming, check scheduled and published records independently for both platforms against the saved scope. If there is an exact match, record the provider ID and readback under the original intent. A clear approved slot and confirmed absence allow work on the missing platform under its valid authorization. Hold ambiguous matches and preserve verified results. A changed slot or payload needs its own scoped authorization.
+
+## Handoff receipts and restart
 
 The review output lists platform states, slot proposals, a Drive plan or hold, and a Slack preview after verified Drive evidence. The offline Publishing transcript supports `drive_intent` and `slack_intent`, each with the exact operation digest, timestamp, evidence ID and authorization. Include `allow_partial: true` only for an explicitly authorized partial handoff. A readback binds to that intent, verifies the exact operation, and records the result. Provide an separately human-approved `website_image` candidate when the story requires a website still and its social post uses video alone.
 
@@ -66,7 +89,7 @@ For new dog-story handoffs, set `handoff.review_format` to `volunteer_review_v2`
 
 Before an authorized live send, verify that both links still open for the intended reviewers and persist the intent. Use the existing Slack connector's `slack_send_message` with the exact v2 `slack.preview.send_args`. The connector receives the verified channel, the verified original parent as `thread_ts`, `reply_broadcast: false`, and the two labeled links as `message`. Read the full original thread with `slack_read_thread` using the original parent as `message_ts`, following any pagination. Compare the reply with `slack.preview.text` after normalizing Slack's link representation to the same labels and URLs. Record the actual reply timestamp as `reply_id`, its `reply_permalink`, `match_count: 1`, and exact normalized `observed_text` with the parent, message digest and authorization. A timeout calls for the same thread read before another send. Record an existing exact match using the original intent. A complete read with zero matches is required for a retry. Hold ambiguous or multiple matches.
 
-Use the message body for the two-link comparison. Record connector attribution separately when the provider identifies it as generated metadata. Keep the verified reply permalink in the same work record as the Drive file receipts and the per-platform Metricool planner receipts.
+Use the message body for the two-link comparison. Record connector attribution separately when the provider identifies it as generated metadata. Save the exact normalized reply, permalink and match count in the same work record as the Drive and Metricool receipts. For a known Drive document, save the file ID, revision, read method and text verification evidence before proceeding. Apply text normalization only for documented Drive export formatting. [Document readback recovery](../Publishing-Workflow.md#document-readback-recovery)
 
 After an interrupted handoff, append `drive_reconcile` or `slack_reconcile`. Use the original operation ID, authorization-bound destination, timestamp, evidence ID, and outcome. A provider match is recorded as a readback. For no match or a partial Drive upload, include `destination_checked: true`, `match_count`, and the exact `folders` or `thread` reconciled. Include the already present verified Drive `files` with their IDs, digests, links and access evidence. A Drive retry cites the exact `remaining_files` from the report, and the final readback must preserve previously verified files. An ambiguous result stays held.
 

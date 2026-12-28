@@ -279,7 +279,9 @@ class DogStoryRun:
                 holds[platform] = "Recheck the planner for this platform after the owner's timing confirmation."
             elif publishing.aware(slot["checked_at"]) > publishing.aware(record["as_of"]):
                 holds[platform] = "The availability check is later than the publishing record."
-        if holds and set(record["submissions"]) == set(content.PLATFORMS):
+        # An existing readback must replay even if the other platform now has a hold.
+        has_schedule_readback = any(event["kind"] in {"schedule_readback", "published_readback"} for event in record["events"])
+        if holds and not has_schedule_readback and set(record["submissions"]) == set(content.PLATFORMS):
             decisions = [self.schedule_decisions.get(platform, {}) for platform in content.PLATFORMS]
             if all("operation_digest" in decision for decision in decisions) and len({
                 (decision["evidence_id"], decision["scope"]["scheduled_at"]) for decision in decisions
@@ -307,7 +309,12 @@ class DogStoryRun:
     def retain_approvals(self, state):
         subject = state["subjects"][self.subject]
         if any(item["copy_approval"]["status"] == "approved" for item in subject["platforms"].values()):
-            self.work.retain(self.records["content"])
+            for name in ("dog_intake", "dog_policy", "content"):
+                self.work.retain(self.records[name])
+        if self.schedule_decisions or (self.publishing and self.publishing["schedule_authorizations"]):
+            self.work.retain(self.records["dog_slots"])
+            if self.publishing:
+                self.work.retain(self.records["publishing"][self.subject])
         for key, media in subject["media"].items():
             if media["approval"]["status"] != "approved":
                 continue
@@ -421,6 +428,14 @@ class DogStoryRun:
                 review["platforms"][platform]["planner_url"] = operation["planner_url"]
             review["platforms"][platform]["evidence_ref"] = reference
             review["platforms"][platform]["readback_coverage"] = publishing.readback_coverage(operation)
+            review["platforms"][platform]["attempts"] = operation["attempts"]
+            review["platforms"][platform]["submission_outcome"] = operation.get("submission_outcome")
+            if authorization := subject["platforms"][platform]["schedule"].get("authorization"):
+                receipt = self.publishing["schedule_authorizations"][platform]
+                review["platforms"][platform]["schedule_authorization"] = {
+                    **{key: authorization[key] for key in ("actor", "at", "scope_digest")},
+                    "evidence_id": receipt["evidence_id"],
+                }
             if operation.get("reason"):
                 review["platforms"][platform]["reason"] = operation["reason"]
             if "verified_auto_publish" in operation:
@@ -444,8 +459,12 @@ class DogStoryRun:
                 review[target]["reason"] = handoff["reason"]
             if target == "slack":
                 if stage == "verified" and not handoff.get("refresh_required"):
-                    if permalink := handoff["slack_receipt"].get("reply_permalink"):
+                    receipt = handoff["slack_receipt"]
+                    if permalink := receipt.get("reply_permalink"):
                         review[target]["reply_permalink"] = permalink
+                    if handoff["plan"].get("review_format") == publishing.VOLUNTEER_REVIEW_LINKS:
+                        review[target]["match_count"] = receipt["match_count"]
+                        review[target]["observed_text"] = publishing.slack_readback_text(receipt)
                 elif not live_attempt:
                     review[target]["status"] = "pending"
                     review[target]["reason"] = (
@@ -531,7 +550,7 @@ def load_run(work, checkpoint):
     return run, review
 
 
-def inspect_approved_copy(work, checkpoint, platform):
+def saved_approval_context(work, checkpoint):
     archive = work.archive_reference(checkpoint)
     require(work.read(archive) == checkpoint, "checkpoint differs from its archive")
     records = checkpoint["records"]
@@ -539,7 +558,11 @@ def inspect_approved_copy(work, checkpoint, platform):
     policy = work.read(records["dog_policy"])
     ledger = work.read(records["content"])
     subject = rules.check_intake(intake, policy, ledger)
-    saved = checkpoint["subjects"][subject]
+    return archive, intake, ledger, subject, checkpoint["subjects"][subject]
+
+
+def inspect_approved_copy(work, checkpoint, platform):
+    archive, intake, ledger, subject, saved = saved_approval_context(work, checkpoint)
     approval_state = saved["platforms"].get(platform, {}).get("copy_approval", {})
     require(saved["research"]["status"] == "completed" and approval_state.get("status") == "approved",
             f"{platform} has no current approved caption in this story")
@@ -548,7 +571,40 @@ def inspect_approved_copy(work, checkpoint, platform):
     require(item["stage"] == "approved" and approved.get("digest") == approval_state["scope_digest"],
             f"{platform} approved caption differs from the checkpoint")
     return {"work_id": checkpoint["work_id"], "scope": saved["scope"], "revision": checkpoint["revision"],
-            "archive_ref": archive, "platform": platform, "approved_copy": approved}
+            "archive_ref": archive, "thread": intake["thread"], "platform": platform, "approved_copy": approved}
+
+
+def recover_approved_media(work, checkpoint, asset, downloads=None, download_name=None):
+    archive, intake, _, _, saved = saved_approval_context(work, checkpoint)
+    approval_state = saved["media"].get(asset, {}).get("approval", {})
+    require(saved["research"]["status"] == "completed" and approval_state.get("status") == "approved",
+            f"{asset} has no current media approval in this story")
+    refs = checkpoint["records"]["media"]
+    reference = refs[f"{asset}.file"]
+    review_ref = refs[f"{asset}.review"]
+    record = work.read(review_ref)
+    require(record["candidate"]["sha256"] == reference["sha256"]
+            and approval(record["approval"], review_ref, content.content_digest(record["candidate"])) == approval_state
+            and record["approval"]["candidate_digest"] == approval_state["scope_digest"],
+            "approved media file or review differs from the checkpoint")
+    result = {"work_id": checkpoint["work_id"], "thread": intake["thread"], "asset": asset,
+              "archive_ref": archive, "approval": approval_state, "expected_file": reference}
+    try:
+        work.bytes(reference)
+        path = work.evidence_path(reference)
+        route = "work_record" if path == work.path(reference["path"]) else "retained_approval"
+    except FileNotFoundError:
+        require(downloads is not None, f"approved media is missing: {reference['path']}; check authorized Downloads")
+        root = downloads.resolve(strict=True)
+        name = download_name or Path(reference["path"]).name
+        require(root.is_dir() and Path(name).name == name and name not in {"", ".", ".."},
+                "use a specific filename in the authorized Downloads directory")
+        source = root / name
+        require(not source.is_symlink() and source.is_file(), f"approved media candidate unavailable in Downloads: {name}")
+        work.retain(reference, recovered_bytes=source.read_bytes())
+        path, route = work.retained_path(reference), "verified_download"
+        result["download_name"] = name
+    return {**result, "route": route, "file_ref": {**reference, "path": path.relative_to(work.root).as_posix()}}
 
 
 def main():
@@ -561,11 +617,17 @@ def main():
     view = parser.add_mutually_exclusive_group()
     view.add_argument("--media-only", action="store_true", help="inspect only media work in the saved story")
     view.add_argument("--approved-copy", choices=content.PLATFORMS, help="retrieve one exact approved platform caption and receipt")
+    view.add_argument("--recover-approved-media", metavar="ASSET", help="locate or restore one saved approved media file")
     parser.add_argument("--asset", help="limit --media-only to one candidate in the saved story")
+    parser.add_argument("--downloads", type=Path, help="authorized Downloads directory to check for the approved media file")
+    parser.add_argument("--download-name", help="specific alternate filename to check in Downloads")
     args = parser.parse_args()
     try:
         require(args.asset is None or args.media_only, "--asset requires --media-only")
-        require(args.manifest is None or not (args.media_only or args.approved_copy), "scoped inspection requires a saved checkpoint")
+        require(args.downloads is None or args.recover_approved_media, "--downloads requires --recover-approved-media")
+        require(args.download_name is None or args.downloads is not None, "--download-name requires --downloads")
+        scoped = args.media_only or args.approved_copy or args.recover_approved_media
+        require(args.manifest is None or not scoped, "scoped inspection requires a saved checkpoint")
         work = WorkRecord(args.directory)
         previous = work.load()
         state = previous
@@ -573,6 +635,8 @@ def main():
             require(previous is not None and args.expect_revision is None, "inspection requires an existing checkpoint")
             if args.approved_copy:
                 review = inspect_approved_copy(work, previous, args.approved_copy)
+            elif args.recover_approved_media:
+                review = recover_approved_media(work, previous, args.recover_approved_media, args.downloads, args.download_name)
             else:
                 run, review = load_run(work, previous)
                 if args.media_only:
@@ -594,7 +658,7 @@ def main():
                 state, review = run.project(base + 1, datetime.now(timezone.utc).isoformat(), schema_version=version)
                 run.retain_approvals(state)
                 work.commit(previous, state)
-        if args.learning_queue and not (args.approved_copy or args.media_only):
+        if args.learning_queue and not scoped:
             from workflow_learning import after_checkpoint
             after_checkpoint(work, state, run, review, args.learning_queue, args.learning_evidence)
         print(json.dumps(review, ensure_ascii=False, indent=2))

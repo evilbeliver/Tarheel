@@ -576,6 +576,19 @@ def review_drive_files(plan, actual):
     return [actual[folder, plan["files"][key]["name"]] for key in ("record", plan["review_media"])]
 
 
+def drive_export_text_matches(expected, exported):
+    """Allow export transport formatting while preserving every saved line."""
+    wanted = expected.decode("utf-8").replace("\r\n", "\n").split("\n")
+    observed = iter(exported.decode("utf-8-sig").replace("\r\n", "\n").split("\n"))
+    for line in wanted:
+        actual = next(observed, None)
+        while line and actual == "":
+            actual = next(observed, None)
+        if actual != line:
+            return False
+    return all(line == "" for line in observed)
+
+
 def verify_document_text(file_id, revision, expected, read_docs, read_drive, wait, *, max_delay=30):
     """Verify an existing document through bounded, read-only provider callbacks.
 
@@ -586,10 +599,6 @@ def verify_document_text(file_id, revision, expected, read_docs, read_drive, wai
     require(file_id and revision and isinstance(expected, bytes), "document readback needs a saved file, revision and expected text")
     result = {"file_id": file_id, "revision": revision, "verified": False, "attempts": [],
               "expected_sha256": sha256(expected).hexdigest()}
-
-    def normalize(text):
-        lines = text.decode("utf-8-sig").replace("\r\n", "\n").split("\n")
-        return [line for line in lines if line]
 
     skip_docs_retry = False
     for method, reader in (("docs", read_docs), ("docs_retry", read_docs), ("drive_export", read_drive)):
@@ -603,7 +612,10 @@ def verify_document_text(file_id, revision, expected, read_docs, read_drive, wai
                 return {**result, "reason": "document identity or revision differs"}
             text = observed["text"]
             try:
-                matches = normalize(text) == normalize(expected)
+                if method == "drive_export":
+                    matches = drive_export_text_matches(expected, text)
+                else:
+                    matches = text in (expected, expected + b"\n")
             except UnicodeError:
                 matches = False
             return {**result, "verified": matches, "observed_sha256": sha256(text).hexdigest(),

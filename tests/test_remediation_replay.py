@@ -15,11 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "04-Workflows"))
 import alumni_handoff
 import content_workflow as content
 import dog_story_rules as dogs
+import dog_story_workflow as dog_story
 import image_workflow as image
 import publishing_workflow as publishing
 from recorded_evidence import inspect
 from workflow_learning import review_inventory
-from workflow_state import WorkRecord
+from workflow_state import WorkRecord, approval, json_bytes
 
 
 OWNER = "David Cristinzio"
@@ -128,6 +129,69 @@ class RecordedReplay(unittest.TestCase):
 
 
 class RecoveryReplay(unittest.TestCase):
+    def test_approved_media_recovery_checks_the_exact_saved_file(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            story, downloads = root / "story", root / "Downloads"
+            story.mkdir()
+            downloads.mkdir()
+            work = WorkRecord(story)
+            thread = {"channel_id": "CTEST", "parent_ts": "123.000001"}
+            permalink = "https://fixture.slack.com/archives/CTEST/p123000001"
+            scope = {"story": "foster_update", "dog_ids": ["fixture-dog"]}
+            intake = {**scope, "mode": "offline_mock", "work_id": "fixture-story", "workspace_id": "TTEST",
+                      "event_id": "fixture-event", "thread": thread, "permalink": permalink,
+                      "platforms": list(content.PLATFORMS), "authorization": {
+                          "actor": OWNER, "kind": "owner_request", "event_id": "fixture-event", "at": READ_TIME,
+                          "evidence_id": "fixture-intake", "purpose": "prepare_story"}}
+            ledger = {"workflow": "dog_story", "work_id": intake["work_id"], "roles": {"human": [OWNER]},
+                      "subjects": [{"id": "post", "scope": scope, "platforms": intake["platforms"],
+                                    "research_inputs": {"request": {"source_ref": permalink,
+                                                                    "intake_authorization": "fixture-intake"}}}]}
+            media_bytes = b"synthetic approved media"
+            work.path("final.jpg").write_bytes(media_bytes)
+            file_ref = work.reference("final.jpg")
+            candidate = {"sha256": file_ref["sha256"]}
+            receipt = {"actor": OWNER, "at": READ_TIME, "candidate_digest": content.content_digest(candidate)}
+            evidence = {"dog_intake": intake, "dog_policy": {"owner": OWNER, "workspace_id": "TTEST",
+                         "slack_host": "fixture.slack.com", "source_channels": ["CTEST"]}, "content": ledger,
+                        "review": {"candidate": candidate, "approval": receipt}}
+            refs = {}
+            for key, value in evidence.items():
+                name = f"{key}.json"
+                work.path(name).write_bytes(json_bytes(value))
+                refs[key] = work.reference(name)
+            review_ref = refs.pop("review")
+            refs["media"] = {"still.file": file_ref, "still.review": review_ref}
+            state = {"work_id": intake["work_id"], "revision": 1, "records": refs,
+                     "subjects": {"post": {"research": {"status": "completed"}, "media": {"still": {
+                         "approval": approval(receipt, review_ref, receipt["candidate_digest"])}}}}}
+            work.commit(None, state)
+
+            recover = dog_story.recover_approved_media
+            self.assertEqual(recover(work, state, "still", downloads)["route"], "work_record")
+            work.retain(file_ref)
+            work.path("final.jpg").unlink()
+            self.assertEqual(recover(work, state, "still", downloads)["route"], "retained_approval")
+            work.retained_path(file_ref).unlink()
+
+            with self.assertRaisesRegex(ValueError, "no current media approval"):
+                recover(work, state, "other", downloads)
+            with self.assertRaisesRegex(ValueError, "check authorized Downloads"):
+                recover(work, state, "still")
+            download = downloads / "final.jpg"
+            for contents in (b"unrelated same-name file", b"same subject in another encoding"):
+                download.write_bytes(contents)
+                with self.assertRaisesRegex(ValueError, "digest differs"):
+                    recover(work, state, "still", downloads)
+                self.assertFalse(work.retained_path(file_ref).exists())
+            download.write_bytes(media_bytes)
+            result = recover(work, state, "still", downloads)
+            self.assertEqual((result["route"], result["thread"]), ("verified_download", thread))
+            self.assertEqual(work.bytes(result["file_ref"]), media_bytes)
+            self.assertEqual(work.load(), state)
+            self.assertEqual(download.read_bytes(), media_bytes)
+
     def test_render_reopens_one_exact_output_without_preparation_or_overwrite(self):
         with TemporaryDirectory() as directory:
             work = WorkRecord(directory)
@@ -178,13 +242,15 @@ class RecoveryReplay(unittest.TestCase):
             image.check_delivery(request, candidate, {"delivery": delivery, "at": READ_TIME}, {**approval, "delivery_id": "other"})
 
     def test_docs_429_falls_back_to_same_file_and_preserves_meaningful_text(self):
-        expected = b"Facebook\nhttps://example.test/post\n\nInstagram\nExact caption"
-        matching = b"\xef\xbb\xbfFacebook\r\n\r\nhttps://example.test/post\r\n\r\nInstagram\r\nExact caption\r\n"
+        expected = b"Facebook\nhttps://example.test/post\n\nInstagram\nExact caption\n#Approved"
+        matching = b"\xef\xbb\xbfFacebook\r\n\r\nhttps://example.test/post\r\n\r\nInstagram\r\nExact caption\r\n#Approved\r\n"
         observed = {"status": 200, "file_id": "existing", "revision": "v2", "text": matching}
         throttle = {"status": 429, "retry_after_seconds": 2}
         for text, verified in ((matching, True), (matching.replace(b"/post", b"/wrong"), False),
                                (matching.replace(b"Exact caption", b""), False),
-                               (matching.replace(b"Exact caption", b" Exact caption"), False)):
+                               (matching.replace(b"Exact caption", b" Exact caption"), False),
+                               (matching.replace(b"#Approved", b"#Changed"), False),
+                               (matching.replace(b"/post\r\n\r\n", b"/post\r\n"), False)):
             with self.subTest(verified=verified, text=text):
                 docs, drive, wait = Mock(side_effect=[throttle, throttle]), Mock(return_value={**observed, "text": text}), Mock()
                 result = publishing.verify_document_text("existing", "v2", expected, docs, drive, wait)
@@ -198,6 +264,11 @@ class RecoveryReplay(unittest.TestCase):
         wait.assert_not_called()
         self.assertFalse(publishing.verify_document_text("existing", "stale", expected,
                                                         Mock(return_value=observed), drive, wait)["verified"])
+        for text, verified in ((expected + b"\n", True), (expected.replace(b"\n#Approved", b"\n\n#Approved"), False)):
+            with self.subTest(provider="Docs", verified=verified):
+                docs = Mock(return_value={**observed, "text": text})
+                self.assertIs(publishing.verify_document_text("existing", "v2", expected, docs, drive, wait)["verified"],
+                              verified)
 
     def test_alumni_route_keeps_slack_and_drive_ids_independent(self):
         slack = alumni_handoff.CHANNEL
